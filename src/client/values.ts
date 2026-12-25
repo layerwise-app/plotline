@@ -1,5 +1,5 @@
 import { compareShift, type Grain, type Range } from '~/core/dates';
-import { points, rankKeys, sumOfKeys, type Series } from '~/core/metrics';
+import { points, rankKeys, sumBefore, sumOfKeys, type Series } from '~/core/metrics';
 import { showKey } from '~/core/format';
 import { REST, type Metric } from '~/core/types';
 import { showDay, showRange, isoDay } from '~/core/dates';
@@ -24,9 +24,9 @@ export function useValue(series: Series | null, s: Subject): { now: number | nul
   if (distinct) {
     const r = t.reply;
     const at = (i: number) => (r ? valueOf(r.measure, r.top.all[i], r.bottom?.all[i] ?? null) : null);
-    return { now: at(0), then: at(1), stale: t.stale || ranges[0].from !== range.from || ranges[0].to !== range.to };
+    return { now: at(0), then: before.from < series.from ? null : at(1), stale: t.stale || ranges[0].from !== range.from || ranges[0].to !== range.to };
   }
-  return { now: sumOfKeys(series, series.keys, range), then: sumOfKeys(series, series.keys, before), stale: false };
+  return { now: sumOfKeys(series, series.keys, range), then: sumBefore(series, series.keys, before), stale: false };
 }
 
 /** The same numbers a time chart draws, as a table. */
@@ -57,7 +57,7 @@ export function splitGrid(series: Series, metric: Metric, split: string, range: 
   const { shown, rest } = rankKeys(series, max);
   const row = (name: string, keys: string[]): Cell[] => {
     const a = sumOfKeys(series, keys, range);
-    const b = sumOfKeys(series, keys, before);
+    const b = sumBefore(series, keys, before);
     return [name, tidy(a, metric), tidy(b, metric), a === null || b === null ? null : tidy(a - b, metric)];
   };
   return [

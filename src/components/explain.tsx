@@ -6,10 +6,10 @@ import type { TotalsReply } from '~/client/ask';
 import { useChanges } from '~/client/changes';
 import { useTime } from '~/client/time';
 import { useCan, useMetric, useWorkspace } from '~/client/workspace';
-import { compareRange, parseDay, isoDay, rangeLength, showRange, type Compare } from '~/core/dates';
+import { compareRange, parseDay, isoDay, rangeLength, showDay, showRange, type Compare } from '~/core/dates';
 import { explain, ratioWords, sentence, showUnitChange, showUnits } from '~/core/explain';
 import { show, showPercentChange } from '~/core/format';
-import { basesOf, splitsOf } from '~/core/metrics';
+import { basesOf, dataStart, splitsOf } from '~/core/metrics';
 import type { Filter } from '~/core/types';
 import { Button } from '~/components/ui/button';
 import { Input } from '~/components/ui/input';
@@ -68,6 +68,8 @@ export function Explain({ view, heading }: { view: ExplainView; heading: RefObje
 
   if (!metric) return <p>This metric no longer exists.</p>;
   const error = answers[0].error;
+  const start = dataStart(meta, metric);
+  const nothing = start === null || before.to < start;
   const days = rangeLength(range);
   const beforeName = compare.kind === 'year' ? 'the same days a year before' : compare.kind === 'range' ? showRange(before) : days < 7 ? 'the same days the week before' : 'the period before';
 
@@ -107,6 +109,8 @@ export function Explain({ view, heading }: { view: ExplainView; heading: RefObje
         </div>
       ) : !done && !total ? (
         <div className='skeleton h-72' role='status' aria-label='Working out what changed' />
+      ) : nothing ? (
+        <p>There is nothing to compare with.{start !== null && ` The data starts on ${showDay(start)}.`} Pick later days, or choose other dates to compare with.</p>
       ) : !total || !whole ? (
         <p>There is nothing to compare with. One of the 2 periods has no data for this metric.</p>
       ) : (
@@ -116,6 +120,7 @@ export function Explain({ view, heading }: { view: ExplainView; heading: RefObje
               {showUnitChange(whole.measure, total, total.totalUnits)}
               {metric.unit !== 'percent' && <span className='ml-2 text-lg font-normal text-muted-foreground'>{showPercentChange(total.cur, total.prev)}</span>}
             </p>
+            {before.from < start && <p className='text-sm'>The data starts on {showDay(start)}, so the earlier period is not complete.</p>}
             <p className='text-muted-foreground'>
               From <Num nested metricId={metric.id} range={before} filters={filters} chart={view.chart}>{showUnits(whole.measure, total, total.prevUnits)}</Num> to{' '}
               <Num nested metricId={metric.id} range={range} filters={filters} chart={view.chart} className='text-foreground'>{showUnits(whole.measure, total, total.curUnits)}</Num>

@@ -3,7 +3,7 @@ import type { HoursReply } from '~/client/ask';
 import { useTime } from '~/client/time';
 import { weekday, weekdayNames, type Range } from '~/core/dates';
 import { show, showKey, showPercentChange } from '~/core/format';
-import { rankKeys, sumOfKeys, valueOf, type Series } from '~/core/metrics';
+import { rankKeys, sumBefore, sumOfKeys, valueOf, type Series } from '~/core/metrics';
 import { REST, type Metric } from '~/core/types';
 import { categoryColor, cut, textWidth } from './scale';
 
@@ -12,22 +12,22 @@ export function RankBars({ series, metric, width, onPick, label }: { series: Ser
   const time = useTime();
   const { shown, rest } = rankKeys(series, 8);
   const rows = [...shown.map((k) => ({ key: k, keys: [k] })), ...(rest.length ? [{ key: REST, keys: rest }] : [])]
-    .map((r) => ({ ...r, now: sumOfKeys(series, r.keys, time.range) ?? 0, then: sumOfKeys(series, r.keys, time.before) ?? 0 }))
+    .map((r) => ({ ...r, now: sumOfKeys(series, r.keys, time.range) ?? 0, then: sumBefore(series, r.keys, time.before) }))
     .sort((a, b) => (a.key === REST ? 1 : b.key === REST ? -1 : b.now - a.now));
   const names = Math.min(width * 0.36, Math.max(...rows.map((r) => textWidth(showKey(r.key), 14))) + 12);
-  const max = Math.max(1e-9, ...rows.flatMap((r) => [r.now, r.then]));
+  const max = Math.max(1e-9, ...rows.flatMap((r) => [r.now, r.then ?? 0]));
   const span = width - names - 78;
   const h = 30;
   return (
     <svg width={width} height={rows.length * h + 4} className='plot block' data-export role='img' aria-label={label}>
       {rows.map((r, i) => (
         <g key={r.key} transform={`translate(0 ${i * h})`} className={onPick ? 'cursor-pointer' : ''} onClick={() => onPick?.(r.key)}>
-          <title>{`${showKey(r.key)}: ${show(r.now, metric.unit)}, ${show(r.then, metric.unit)} in the period before`}</title>
+          <title>{`${showKey(r.key)}: ${show(r.now, metric.unit)}${r.then === null ? '' : `, ${show(r.then, metric.unit)} in the period before`}`}</title>
           <rect width={width} height={h} fill='transparent' />
           <text x={0} y={20} className='ink' fontSize={14}>{cut(showKey(r.key), names - 8, 14)}</text>
           <rect x={names} y={8} width={Math.max(1, (Math.max(0, r.now) / max) * span)} height={15} fill='var(--now)' />
-          <line x1={names + (Math.max(0, r.then) / max) * span} x2={names + (Math.max(0, r.then) / max) * span} y1={4} y2={27} stroke='var(--foreground)' strokeWidth={1.5} strokeOpacity={0.6} />
-          <text x={names + (Math.max(r.now, r.then, 0) / max) * span + 8} y={20} className='strong' fontSize={13}>{show(r.now, metric.unit)}</text>
+          {r.then !== null && <line x1={names + (Math.max(0, r.then) / max) * span} x2={names + (Math.max(0, r.then) / max) * span} y1={4} y2={27} stroke='var(--foreground)' strokeWidth={1.5} strokeOpacity={0.6} />}
+          <text x={names + (Math.max(r.now, r.then ?? 0, 0) / max) * span + 8} y={20} className='strong' fontSize={13}>{show(r.now, metric.unit)}</text>
         </g>
       ))}
     </svg>

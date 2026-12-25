@@ -7,7 +7,7 @@ import { splitGrid, timeGrid, useValue, type Grid } from '~/client/values';
 import { isDistinctSeries, partialTest, useCan, useHours, useMetric, useSeries, useWorkspace } from '~/client/workspace';
 import { showRange, weekdayNames, type Range } from '~/core/dates';
 import { show, showChange, showKey, showPercentChange, tone } from '~/core/format';
-import { autoType, basesOf, rankKeys, sumOfKeys, type Series } from '~/core/metrics';
+import { autoType, basesOf, rankKeys, sumBefore, sumOfKeys, type Series } from '~/core/metrics';
 import { REST, type Chart, type ChartType, type Metric } from '~/core/types';
 import { Button } from '~/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '~/components/ui/dropdown-menu';
@@ -206,7 +206,7 @@ function Multiples(p: Omit<Parameters<typeof TimeChart>[0], 'mark' | 'only' | 't
 function SplitTable({ series, metric, split, onPick, wide }: { series: Series; metric: Metric; split: string; onPick: (k: string) => void; wide: boolean }) {
   const { range, before } = useTime();
   const { shown, rest } = rankKeys(series, 12);
-  const rows = [...shown.map((k) => ({ k, keys: [k] })), ...(rest.length ? [{ k: REST, keys: rest }] : [])].map((r) => ({ ...r, now: sumOfKeys(series, r.keys, range), then: sumOfKeys(series, r.keys, before) }));
+  const rows = [...shown.map((k) => ({ k, keys: [k] })), ...(rest.length ? [{ k: REST, keys: rest }] : [])].map((r) => ({ ...r, now: sumOfKeys(series, r.keys, range), then: sumBefore(series, r.keys, before) }));
   return (
     <table className='figures w-full text-[0.9375rem]'>
       <thead>

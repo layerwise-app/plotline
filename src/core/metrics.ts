@@ -205,6 +205,17 @@ export const sumOfKeys = (s: Series, keys: string[], r: Range): number | null =>
   return valueOf(s.measure, t, s.bottom ? b : null);
 };
 
+/**
+ * The same for the period a chart compares with, or null when the data starts
+ * after that period does. Days before the first row are unknown, not 0.
+ */
+export const sumBefore = (s: Series, keys: string[], r: Range): number | null => (r.from < s.from ? null : sumOfKeys(s, keys, r));
+/** The first day every table behind a metric has data for. */
+export function dataStart(meta: Meta, metric: Metric): Day | null {
+  const days = basesOf(meta, metric).flatMap((b) => meta.tables.find((t) => t.id === b.tableId)?.firstDay ?? []);
+  return days.length ? Math.max(...days) : null;
+}
+
 export type PointState = 'ok' | 'partial' | 'missing';
 export type Point = Range & { value: number | null; state: PointState };
 

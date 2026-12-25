@@ -5,6 +5,7 @@ import { useTime } from '~/client/time';
 import { useValue } from '~/client/values';
 import { dataSpan, useCan, useSeries, useWorkspace } from '~/client/workspace';
 import { showDay, showRange, weekStartOf } from '~/core/dates';
+import { dataStart } from '~/core/metrics';
 import { sentence, showUnits } from '~/core/explain';
 import { show, showPercentChange } from '~/core/format';
 import type { Chart, Metric } from '~/core/types';
@@ -49,6 +50,8 @@ function Filled() {
   const changes = useChanges(watched, [week, before], filters, 5);
   const lead = useChanges([main], [week, before], filters, 1);
   const top = lead.data?.[0]?.metric.id === main.id ? lead.data[0] : null;
+  const start = dataStart(meta, main);
+  const first = start === null || start > before.from;
   const steady = lead.isSuccess && !lead.isPlaceholderData && !top;
   const chart: Chart = { id: `main-${main.id}`, title: main.name, type: 'line', metricIds: [main.id], split: null, filters: [], grain: 'auto', w: 6, h: 2 };
   const notes = meta.notes.filter((n) => n.from <= range.to && n.to >= range.from);
@@ -58,7 +61,7 @@ function Filled() {
       <header className='mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3'>
         <div className='min-h-[6.25rem] max-w-3xl' data-testid='lead'>
           <h1 className='text-[1.75rem] leading-9 font-semibold sm:text-[2.125rem] sm:leading-[2.625rem]'>
-            {top ? `${main.name} ${top.x.totalUnits < 0 ? 'fell' : 'rose'} ${top.x.prev ? showPercentChange(top.x.cur, top.x.prev).slice(1) : ''} last week, to ${showUnits(top.measure, top.x, top.x.curUnits)}` : steady ? `${main.name} held steady last week` : <span className='block h-10 w-80 max-w-full bg-muted' />}
+            {top ? `${main.name} ${top.x.totalUnits < 0 ? 'fell' : 'rose'} ${top.x.prev ? showPercentChange(top.x.cur, top.x.prev).slice(1) : ''} last week, to ${showUnits(top.measure, top.x, top.x.curUnits)}` : first ? `${main.name}, week by week` : steady ? `${main.name} held steady last week` : <span className='block h-10 w-80 max-w-full bg-muted' />}
           </h1>
           {top && (
             <p className='mt-1.5 text-lg leading-7'>
@@ -66,8 +69,9 @@ function Filled() {
               <button className='opens text-now' onClick={() => open({ type: 'explain', metricId: main.id, range: week, filters })}>See what changed</button>
             </p>
           )}
-          {steady && <p className='mt-1.5 text-lg text-muted-foreground'>The change from the week before is under 3%.</p>}
-          <p className='eyebrow mt-1'>{showRange(week)}, against the week before</p>
+          {first && start !== null && <p className='mt-1.5 text-lg text-muted-foreground'>The data starts on {showDay(start)}. Once there are 2 full weeks, this page says what changed.</p>}
+          {steady && !first && <p className='mt-1.5 text-lg text-muted-foreground'>The change from the week before is under 3%.</p>}
+          {!first && <p className='eyebrow mt-1'>{showRange(week)}, against the week before</p>}
         </div>
         <div className='flex flex-wrap items-center gap-2'>
           <FilterChips filters={filters} onChange={setFilters} />
@@ -108,7 +112,7 @@ function Filled() {
                 </li>
               ))}
             </ol>
-          ) : <p className='py-3 text-muted-foreground'>Nothing moved by more than 3%.</p>}
+          ) : <p className='py-3 text-muted-foreground'>{first ? 'There is no earlier week to compare with yet.' : 'Nothing moved by more than 3%.'}</p>}
         </section>
       </div>
 

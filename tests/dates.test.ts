@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { bins, compareRange, dayInZone, isoDay, parseDay, showRange, weekStartOf, weekday, zoneSegments } from '~/core/dates';
-import { points, toSeries, type Measure } from '~/core/metrics';
+import { points, sumBefore, toSeries, type Measure } from '~/core/metrics';
 import { unusualDays } from '~/core/unusual';
 import { call, table, upload, workspace } from './helpers';
 import { raw, resetWorld } from './workers';
@@ -97,4 +97,12 @@ test('unusual days use the same weekday, so a quiet Sunday is not marked', () =>
   v[66] = 40;
   v[67] = null;
   expect(unusualDays(v).map((u) => u.index)).toEqual([66]);
+});
+
+test('a period from before the data starts is unknown, not 0', () => {
+  const m = { metric: {}, top: { agg: 'sum' }, bottom: null, topScale: 0, bottomScale: 0, missing: [] } as unknown as Measure;
+  const s = toSeries(m, { from: 100, days: 4, groups: [{ key: '', v: [5, 0, 0, 2] }], present: [3, 1, 0, 1] }, null);
+  expect(sumBefore(s, [''], { from: 90, to: 99 })).toBeNull();
+  expect(sumBefore(s, [''], { from: 99, to: 101 })).toBeNull();
+  expect(sumBefore(s, [''], { from: 101, to: 102 })).toBe(0);
 });

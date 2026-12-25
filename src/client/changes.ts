@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { explain, type Explanation } from '~/core/explain';
 import type { Range } from '~/core/dates';
-import { splitsOf, type Measure } from '~/core/metrics';
+import { dataStart, splitsOf, type Measure } from '~/core/metrics';
 import type { Filter, Metric } from '~/core/types';
 import { useAskMany, useWorkspace } from './workspace';
 
@@ -24,6 +24,8 @@ export function useChanges(metrics: Metric[], ranges: [Range, Range], filters: F
     queryFn: async (): Promise<Change[]> => {
       const totals = await Promise.all(
         metrics.map(async (metric): Promise<Change | null> => {
+          const start = dataStart(meta, metric);
+          if (start === null || start > ranges[1].from) return null;
           const r = await ask({ metricId: metric.id, filters }, ranges).catch(() => null);
           const x = r && explain(r.measure, r.top, r.bottom);
           return x && r ? { metric, measure: r.measure, split: null, x } : null;
