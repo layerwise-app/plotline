@@ -52,7 +52,8 @@ export function ChartPlate({ chart, height: wanted, menu, handle, heading: H = '
   const time = useTime();
   const metric = useMetric(chart.metricIds[0]);
   const canNote = useCan('editor');
-  const { open, note } = usePanel();
+  const { open, note, stack } = usePanel();
+  const view = stack[stack.length - 1];
   const subject = { metricId: chart.metricIds[0], split: chart.split, chart };
   const main = useSeries(subject);
   // The headline number never depends on the split.
@@ -82,7 +83,7 @@ export function ChartPlate({ chart, height: wanted, menu, handle, heading: H = '
 
   const common = series && {
     series, metric, weekStart: meta.weekStart, notes, partial, splitName: chart.split, label: `${title}, ${dates}`, grain: distinct ? ('day' as const) : chart.grain,
-    onExplain: explain, onNote: canNote ? (r: Range) => note(r) : undefined, onOpenNote: note
+    onExplain: explain, onNote: canNote ? (r: Range) => note(r) : undefined, onOpenNote: note, focus: view?.type === 'explain' ? view.range : null
   };
   const grid = (): Grid => {
     if (!series) return [];

@@ -85,7 +85,7 @@ export function Inspector({ view, heading }: { view: NumberView; heading: RefObj
               </button>
             ))}
           </div>
-          <RowsTable dense table={table} range={view.range} filters={part.filters} />
+          <RowsTable dense lead={part.column} table={table} range={view.range} filters={part.filters} />
         </section>
       ) : null}
       <Button variant='outline' size='sm' onClick={() => push({ ...view, type: 'explain' })}>Explain the change</Button>

@@ -24,7 +24,7 @@ export function Ruler({ metricId, inline }: { metricId?: string; inline?: boolea
   const store = useTimeStore();
   return (
     <section aria-label='Time ruler' className={inline ? 'border-t-2 border-foreground bg-background' : 'fixed inset-x-0 bottom-0 z-20 h-(--ruler) border-t-2 border-foreground bg-background pb-[env(safe-area-inset-bottom)]'}>
-      <div className='mx-auto flex h-full max-w-[1520px] flex-col-reverse justify-end gap-x-5 px-4 sm:px-6 md:flex-row md:justify-start'>
+      <div className={`mx-auto flex h-full max-w-[1520px] flex-col-reverse justify-end gap-x-5 ${inline ? '' : 'px-4 sm:px-6'} md:flex-row md:justify-start`}>
         <div className='flex shrink-0 items-center gap-2 pb-1 md:w-[23.5rem] md:flex-wrap md:content-center md:gap-y-1 md:pb-0'>
           <DateButton />
           <NativeSelect size='sm' aria-label='Compare with' className='hidden w-44 min-[360px]:block' value={time.compare.kind} onChange={(e) => {

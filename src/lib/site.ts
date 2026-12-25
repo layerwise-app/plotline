@@ -23,11 +23,11 @@ type Site = {
 
 /** What search engines and link previews read about this site. */
 export const site: Site = {
-  name: 'My App',
-  description: 'Built with Layerwise',
+  name: 'Plotline',
+  description: 'An analytics dashboard for small teams. See what changed in your numbers, when it changed, and which part of the business accounts for it.',
   url: '',
-  image: '',
-  imageAlt: '',
+  image: '/og-image.jpg',
+  imageAlt: 'A line chart of ferry revenue with a deep drop in the last week, marked Storm Maren, 11 sailings canceled.',
   googleSiteVerification: ''
 };
 

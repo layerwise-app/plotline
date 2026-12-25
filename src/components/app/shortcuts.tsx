@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useTimeStore } from '~/client/time';
+import { useCan } from '~/client/workspace';
 import { rangeLength } from '~/core/dates';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog';
 import { usePanel } from '../panel';
@@ -16,6 +17,7 @@ export function Shortcuts({ ws, open, setOpen }: { ws: string; open: boolean; se
   const navigate = useNavigate();
   const time = useTimeStore();
   const { note } = usePanel();
+  const canNote = useCan('editor');
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -38,7 +40,7 @@ export function Shortcuts({ ws, open, setOpen }: { ws: string; open: boolean; se
       else if (k === 't') press('[data-shortcut=dates]');
       else if (k === 'f') press('[data-shortcut=filter]');
       else if (k === 'p') press('[data-shortcut=present]');
-      else if (k === 'n') note({ from: range.to, to: range.to });
+      else if (k === 'n' && canNote) note({ from: range.to, to: range.to });
       else if (k === 'x') el.closest('[data-chart]')?.querySelector<HTMLElement>('[data-table-toggle]')?.click();
       else if (/^[1-9]$/.test(k) && charts[+k - 1]) {
         const c = charts[+k - 1];
@@ -50,7 +52,7 @@ export function Shortcuts({ ws, open, setOpen }: { ws: string; open: boolean; se
     };
     addEventListener('keydown', on);
     return () => removeEventListener('keydown', on);
-  }, [navigate, ws, time, note, setOpen]);
+  }, [navigate, ws, time, note, canNote, setOpen]);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className='sm:max-w-3xl'>

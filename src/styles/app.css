@@ -186,11 +186,13 @@
 }
 
 /* Chart text is set in the condensed cut and never takes a series color. */
+.plot {
+  font-size: 12px;
+}
 .plot text {
   font-family: var(--font-condensed);
   font-variant-numeric: tabular-nums lining-nums;
   fill: var(--muted-foreground);
-  font-size: 12px;
 }
 .plot text.ink {
   fill: var(--foreground);
@@ -235,7 +237,7 @@
   ::before,
   ::after {
     animation-duration: 1ms !important;
-    transition-duration: 1ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

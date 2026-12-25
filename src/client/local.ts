@@ -280,8 +280,16 @@ export class LocalStore implements Store {
           cats.forEach((c, j) => !imp.mapped.includes(c.id) && (d.c[j].codes[k] = d.c[j].codes[o]));
           nums.forEach((c, j) => !imp.mapped.includes(c.id) && (d.n[j][k] = d.n[j][o]));
         }
-        for (let k = 0; k < d.count; k++) if (!own(k) && !d.removed[k] && keys.has(key[k])) (d.removed[k] = mine + 1), removed++;
-      } else if (imp.mode === 'replace') for (let k = 0; k < d.count; k++) if (!own(k) && !d.removed[k]) (d.removed[k] = mine + 1), removed++;
+        for (let k = 0; k < d.count; k++) {
+          if (own(k) || d.removed[k] || !keys.has(key[k])) continue;
+          d.removed[k] = mine + 1;
+          removed++;
+        }
+      } else if (imp.mode === 'replace') for (let k = 0; k < d.count; k++) {
+        if (own(k) || d.removed[k]) continue;
+        d.removed[k] = mine + 1;
+        removed++;
+      }
       if (this.rowsHeld() - removed + staged > config.rowsPerWorkspace) {
         for (let k = 0; k < d.count; k++) if (!own(k) && d.removed[k] === mine + 1) d.removed[k] = 0;
         throw new AppError(`A workspace holds up to ${config.rowsPerWorkspace.toLocaleString('en-US')} rows. Delete some data first.`);
@@ -322,7 +330,11 @@ export class LocalStore implements Store {
       const mark = engine.importIndex(d, id) + 1;
       const ids = new Set(i.ids);
       let removed = 0;
-      for (let k = 0; k < d.count; k++) if (!d.removed[k] && ids.has(d.id[k])) (d.removed[k] = mark), removed++;
+      for (let k = 0; k < d.count; k++) {
+        if (d.removed[k] || !ids.has(d.id[k])) continue;
+        d.removed[k] = mark;
+        removed++;
+      }
       this.doc.imports.unshift({ id, tableId: t.id, tableName: t.name, mode: 'delete', source: 'app', fileName: '', status: 'done', added: 0, removed, skipped: 0, by: you, at: Date.now(), mapped: [] });
       this.measureTable(t.id);
       await this.keep([t.id]);

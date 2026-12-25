@@ -52,12 +52,17 @@ function Editor({ metric }: { metric: Metric | null }) {
   const [top, setTop] = useState(d?.kind === 'ratio' ? d.top : (parts[0]?.id ?? ''));
   const [bottom, setBottom] = useState(d?.kind === 'ratio' ? d.bottom : (parts[1]?.id ?? ''));
   const [error, setError] = useState('');
+  // Money per something is money; anything else starts as a percent.
+  const ratioUnit = (a: string, b: string): Unit => {
+    const money = (id: string) => meta.metrics.find((m) => m.id === id)?.unit === 'money';
+    return money(a) && !money(b) ? 'money' : 'percent';
+  };
   const pickKind = (k: Kind, t = table) => {
     setKind(k);
     const list = usable(k, t);
     const now = list.find((c) => c.id === column) ?? list[0];
     setColumn(now?.id ?? '');
-    setUnit(k === 'ratio' ? 'percent' : now?.kind === 'money' && (k === 'sum' || k === 'average') ? 'money' : 'number');
+    setUnit(k === 'ratio' ? ratioUnit(top, bottom) : now?.kind === 'money' && (k === 'sum' || k === 'average') ? 'money' : 'number');
   };
   const draft: Metric = useMemo(
     () => ({
@@ -115,8 +120,8 @@ function Editor({ metric }: { metric: Metric | null }) {
           </Row>
           {kind === 'ratio' ? (
             <div className='grid gap-3 border-l-2 border-foreground pl-4'>
-              <Row label='Divide' id='m-top'><Pick id='m-top' value={top} onChange={setTop} list={parts} /></Row>
-              <Row label='By' id='m-bottom'><Pick id='m-bottom' value={bottom} onChange={setBottom} list={parts} /></Row>
+              <Row label='Divide' id='m-top'><Pick id='m-top' value={top} onChange={(v) => (setTop(v), setUnit(ratioUnit(v, bottom)))} list={parts} /></Row>
+              <Row label='By' id='m-bottom'><Pick id='m-bottom' value={bottom} onChange={(v) => (setBottom(v), setUnit(ratioUnit(top, v)))} list={parts} /></Row>
               <p className='text-sm text-muted-foreground'>Totals are divided, not daily ratios averaged, so a busy day counts for more than a quiet one.</p>
             </div>
           ) : (

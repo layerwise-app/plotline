@@ -21,7 +21,7 @@ export const rowsToCsv = (t: TableDef, rows: RowOut[]): (string | number | null)
 };
 
 /** Rows straight from the table, a page at a time. */
-export function RowsTable({ table, range, filters, search = '', selected, onSelect, dense }: { table: TableDef; range: Range | null; filters: Filter[]; search?: string; selected?: Set<number>; onSelect?: (s: Set<number>) => void; dense?: boolean }) {
+export function RowsTable({ table, range, filters, search = '', selected, onSelect, dense, lead }: { table: TableDef; range: Range | null; filters: Filter[]; search?: string; selected?: Set<number>; onSelect?: (s: Set<number>) => void; dense?: boolean; /** The number to show first, right after the date. */ lead?: string | null }) {
   const { store, version, meta } = useWorkspace();
   const key = JSON.stringify([range, filters, search]);
   const [at, setAt] = useState({ key, page: 0 });
@@ -41,6 +41,7 @@ export function RowsTable({ table, range, filters, search = '', selected, onSele
   if (!q.data) return <div className='skeleton h-80' role='status' aria-label='Loading rows' />;
   const cats = table.columns.filter((c) => c.kind === 'category');
   const nums = table.columns.filter((c) => c.kind !== 'category');
+  const first = nums.findIndex((c) => c.id === lead);
   const { rows, total, pageSize } = q.data;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const pad = dense ? 'px-2 py-1' : 'px-3 py-1.5';
@@ -56,8 +57,9 @@ export function RowsTable({ table, range, filters, search = '', selected, onSele
                 </th>
               )}
               <th className={`${pad} font-medium first:pl-0`}>{table.dateName}</th>
+              {first >= 0 && <th className={`${pad} text-right font-medium text-foreground`}>{nums[first].name}</th>}
               {cats.map((c) => <th key={c.id} className={`${pad} font-medium`}>{c.name}</th>)}
-              {nums.map((c) => <th key={c.id} className={`${pad} text-right font-medium`}>{c.name}</th>)}
+              {nums.map((c, i) => i !== first && <th key={c.id} className={`${pad} text-right font-medium`}>{c.name}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -74,8 +76,9 @@ export function RowsTable({ table, range, filters, search = '', selected, onSele
                   </td>
                 )}
                 <td className={`${pad} first:pl-0`}>{showDay(r.day)}{r.hour !== null && `, ${r.hour % 12 || 12} ${r.hour < 12 ? 'AM' : 'PM'}`}</td>
+                {first >= 0 && <td className={`${pad} text-right font-medium`}>{cell(r.n[first], nums[first])}</td>}
                 {r.c.map((v, i) => <td key={i} className={`${pad} max-w-60 truncate`}>{v}</td>)}
-                {r.n.map((v, i) => <td key={i} className={`${pad} text-right`}>{cell(v, nums[i])}</td>)}
+                {r.n.map((v, i) => i !== first && <td key={i} className={`${pad} text-right`}>{cell(v, nums[i])}</td>)}
               </tr>
             ))}
           </tbody>

@@ -38,10 +38,11 @@ const residentWeekday = [0.7, 1.1, 1.12, 1.12, 1.1, 1.08, 0.72];
 
 const between = (d: Day, a: string, b: string) => d >= D(a) && d <= D(b);
 const boats = [...new Set(routes.map((r) => r.boat))];
-/** Each boat spends 1 week in 13 in dry dock, and another covers its route. */
+/** From November to January each boat has 1 week in dry dock, and another covers its route. */
 const boatFor = (home: string, day: Day) => {
   const i = boats.indexOf(home);
-  return Math.floor(day / 7) % 13 === i * 3 ? boats[(i + 1) % boats.length] : home;
+  const { m } = ymd(day);
+  return (m >= 11 || m === 1) && Math.floor(day / 7) % 13 === i * 3 ? boats[(i + 1) % boats.length] : home;
 };
 
 const col = (id: string, name: string, kind: Column['kind'] = 'category', scale = 0): Column => ({ id, name, kind, scale });

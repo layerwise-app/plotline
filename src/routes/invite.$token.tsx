@@ -39,7 +39,10 @@ function Invite() {
             setBusy(true);
             const r = await takeInvitation({ data: { token } }).catch(() => ({ ok: false as const, message: 'Plotline can’t reach the server. Try again.' }));
             if (r.ok) location.assign(`/dashboard/${r.value.workspaceId}`);
-            else setError(r.message), setBusy(false);
+            else {
+              setError(r.message);
+              setBusy(false);
+            }
           }}>{busy ? 'Joining…' : `Join ${i.workspace}`}</Button>
           {error && <p role='alert' className='text-destructive'>{error}</p>}
         </div>

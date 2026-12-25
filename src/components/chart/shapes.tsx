@@ -51,7 +51,7 @@ export function Funnel({ steps, width, onPick, label }: { steps: { metric: Metri
             <text x={0} y={16} className='strong' fontSize={14}>{s.metric.name}</text>
             <text x={width} y={16} textAnchor='end' className='ink' fontSize={14}>{show(s.now, s.metric.unit)}</text>
             <rect x={0} y={23} width={w} height={20} fill='var(--now)' />
-            {s.then !== null && <line x1={Math.min(width - 1, t)} x2={Math.min(width - 1, t)} y1={19} y2={47} stroke='var(--foreground)' strokeWidth={1.5} strokeOpacity={0.6} />}
+            {s.then !== null && <line x1={Math.min(width - 1, t)} x2={Math.min(width - 1, t)} y1={21} y2={45} stroke='var(--foreground)' strokeWidth={1.5} strokeOpacity={0.6} />}
             {rate !== null && (
               <text x={0} y={59}>
                 {`${show(rate, 'percent')} of ${from!.metric.name.toLowerCase()}${before === null ? '' : `, ${show(before, 'percent')} before`}`}

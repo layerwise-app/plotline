@@ -28,6 +28,8 @@ type Props = {
   splitName: string | null;
   label: string;
   compact?: boolean;
+  /** The days being explained in the side panel. */
+  focus?: Range | null;
   onExplain?: (r: Range, key?: string) => void;
   onNote?: (r: Range) => void;
   onOpenNote?: (n: Note) => void;
@@ -89,13 +91,21 @@ export const TimeChart = memo(function TimeChart(props: Props) {
   }, [series, groups, split, grain, partial, compact]);
 
   const stacked = mark === 'stacked' && split;
+  // Stacks that are empty on most days, such as cancellations, are named above
+  // each group's tallest bar. Steady ones are named at the right edge.
+  const sparse = useMemo(() => {
+    if (!stacked) return false;
+    let empty = 0;
+    for (let d = series.from; d < series.from + series.days; d++) if (!sumOfKeys(series, series.keys, { from: d, to: d })) empty++;
+    return empty > series.days / 2;
+  }, [series, stacked]);
   const narrow = width < 520;
   const nowLabel = showRange(time.range);
   const thenLabel = time.compare.kind === 'year' ? 'A year before' : time.compare.kind === 'range' ? showRange(time.before) : 'Period before';
-  const longest = split ? Math.max(...tracks.map((t) => textWidth(t.label, 13))) : 0;
+  const longest = split && !sparse ? Math.max(...tracks.map((t) => textWidth(t.label, 13))) : 0;
   const m = {
-    left: compact ? 34 : 44,
-    right: compact ? 6 : split ? Math.min(longest + 22, width * 0.3) : narrow ? 10 : 104,
+    left: compact ? 40 : 46,
+    right: compact ? 6 : sparse ? 12 : split ? Math.min(longest + 22, width * 0.3) : narrow ? 10 : 104,
     top: (props.title ? 20 : 8) + (props.notes.length ? (compact ? 6 : 24) : compact ? 2 : 6),
     bottom: compact ? 20 : 24
   };
@@ -125,8 +135,23 @@ export const TimeChart = memo(function TimeChart(props: Props) {
         weigh(t.then?.[i].value ?? null, t.now[i]);
       }
   if (props.top !== undefined) hi = props.top;
+  // A line of rates or averages may leave zero out, so a real change shows.
+  // Bars and totals always start at zero.
+  if (mark === 'line' && !stacked && (metric.def.kind === 'ratio' || metric.def.agg === 'average') && lo === 0) {
+    let low = hi;
+    const lower = (v: number | null, p: Range) => {
+      if (v === null) return;
+      const c = Math.min(1, Math.max(0, (Math.min(p.to + 1, view.to + 1) - Math.max(p.from, view.from)) / Math.min(p.to - p.from + 1, 2)));
+      low = Math.min(low, v + (hi - v) * (1 - c));
+    };
+    for (const t of tracks) for (let i = 0; i < nBins; i++) {
+      lower(t.now[i].value, t.now[i]);
+      lower(t.then?.[i].value ?? null, t.now[i]);
+    }
+    lo = Math.max(0, low - (hi - low) * 0.5);
+  }
   if (hi === lo) hi = lo + 1;
-  hi += (hi - lo) * 0.06;
+  hi += (hi - lo) * (sparse ? 0.16 : 0.06);
   const y = (v: number) => m.top + ph - ((v - lo) / (hi - lo)) * ph;
   const ticks = yTicks(lo, hi, compact ? 2 : ph < 130 ? 3 : 4);
 
@@ -150,6 +175,17 @@ export const TimeChart = memo(function TimeChart(props: Props) {
     const under = tracks.slice(0, k).reduce((a, u) => a + Math.max(0, u.now[i].value ?? 0), 0);
     return { x: xp(t.now[i]) + barW / 2, y: y(under + Math.max(0, t.now[i].value ?? 0) / 2), i };
   });
+  const peaks = !sparse ? [] : tracks.flatMap((t) => {
+    let best = -1;
+    t.now.forEach((p, i) => {
+      if ((p.value ?? 0) > (best < 0 ? 0 : t.now[best].value!) && xp(p) >= m.left && xp(p) <= m.left + pw) best = i;
+    });
+    if (best < 0) return [];
+    const x = xp(t.now[best]);
+    const w = textWidth(t.label, 13);
+    return [{ key: t.key, label: t.label, x: Math.min(m.left + pw - w / 2, Math.max(m.left + w / 2 + 2, x)), w, y: y(tracks.reduce((a, u) => a + Math.max(0, u.now[best].value ?? 0), 0)) - 5 }];
+  }).sort((a, b) => a.x - b.x);
+  for (let i = 1; i < peaks.length; i++) for (let k = 0; k < i; k++) if (peaks[i].x - peaks[k].x < (peaks[i].w + peaks[k].w) / 2 + 6 && Math.abs(peaks[i].y - peaks[k].y) < 14) peaks[i].y = peaks[k].y - 14;
   const shownEnds = split && !compact ? spread(ends.map((e) => e.y), 15, m.top + 6, m.top + ph - 2) : [];
   const then = tracks[0].then;
   const thenEnd = then && [...then].reverse().find((p, k) => p.value !== null && xp(tracks[0].now[then.length - 1 - k]) <= m.left + pw + 1);
@@ -208,6 +244,7 @@ export const TimeChart = memo(function TimeChart(props: Props) {
           );
         })}
         <g clipPath={`url(#${clip})`}>
+          {props.focus && !point.selection && <rect x={xd(props.focus.from - 0.5)} width={rangeLength(props.focus) * px} y={m.top} height={ph} fill='var(--wash)' />}
           {(point.selection || hover) && (
             <rect
               x={point.selection ? xd(point.selection.from - 0.5) : hover!.x - Math.max(3, barW / 2 + 1)}
@@ -275,7 +312,8 @@ export const TimeChart = memo(function TimeChart(props: Props) {
         </g>
 
         {/* Labels on the lines themselves. */}
-        {split && !compact && tracks.map((t, i) => (
+        {peaks.map((p) => <text key={p.key} x={p.x} y={p.y} textAnchor='middle' className='strong halo' fontSize={13}>{p.label}</text>)}
+        {split && !compact && !sparse && tracks.map((t, i) => (
           <g key={t.key}>
             <path d={`M${ends[i].x + 5} ${ends[i].y}L${m.left + pw + 5} ${ends[i].y}L${m.left + pw + 11} ${shownEnds[i]}`} fill='none' stroke={t.color} strokeWidth={1.25} />
             <text x={m.left + pw + 15} y={shownEnds[i] + 4} className='ink' fontSize={13}>
