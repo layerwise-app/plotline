@@ -67,7 +67,7 @@ function Present() {
       <div className={cn(stack.length && 'lg:grid lg:grid-cols-[minmax(0,1fr)_27.5rem]')}>
         <main className='flex min-h-dvh min-w-0 flex-col px-5 pt-5 pb-4 sm:px-12 sm:pt-8'>
           <header className='flex items-baseline gap-4'>
-            <p className='grow text-lg'><b className='font-semibold'>{board.name}</b> <span className='figures ml-2 text-muted-foreground'>{showRange(range)}, against {showRange(before)}</span></p>
+            <div className='grow text-lg'><h1 className='inline font-semibold'>{board.name}</h1> <span className='figures ml-2 text-muted-foreground'>{showRange(range)}, against {showRange(before)}</span></div>
             <Button variant='ghost' size='icon' aria-label='Stop presenting' onClick={leave}><XIcon /></Button>
           </header>
           <div className='flex grow flex-col justify-center py-4'>{height > 0 && <ChartPlate key={chart.id} chart={chart} height={height} heading='h2' big />}</div>

@@ -82,7 +82,7 @@ function Metrics() {
             <p className='mt-0.5 font-narrow text-[0.9375rem]'>{metricWords(meta, m)}</p>
           </div>
           <label className='flex min-h-9 items-center gap-2 text-sm'>
-            <Checkbox checked={m.followed} disabled={!can} onCheckedChange={(v) => void save({ ...m, followed: v === true })} /> On the overview
+            <Checkbox aria-label={`Show ${m.name} on the overview`} checked={m.followed} disabled={!can} onCheckedChange={(v) => void save({ ...m, followed: v === true })} /> On the overview
           </label>
         </li>
       ))}

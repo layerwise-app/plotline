@@ -54,7 +54,6 @@
     "@vitejs/plugin-react": "^6.1.1",
     "drizzle-kit": "1.0.0-rc.4",
     "oxlint": "^1.99.0",
-    "playwright-core": "^1.66.1",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "8.3.0",
