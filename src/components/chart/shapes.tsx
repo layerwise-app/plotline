@@ -22,7 +22,7 @@ export function RankBars({ series, metric, width, onPick, label }: { series: Ser
     <svg width={width} height={rows.length * h + 4} className='plot block' data-export role='img' aria-label={label}>
       {rows.map((r, i) => (
         <g key={r.key} transform={`translate(0 ${i * h})`} className={onPick ? 'cursor-pointer' : ''} onClick={() => onPick?.(r.key)}>
-          <title>{`${showKey(r.key)}: ${show(r.now, metric.unit)}${r.then === null ? '' : `, ${show(r.then, metric.unit)} in the period before`}`}</title>
+          <title>{`${showKey(r.key)}: ${show(r.now, metric.unit)}${r.then === null ? '' : `, ${show(r.then, metric.unit)} in the earlier period`}`}</title>
           <rect width={width} height={h} fill='transparent' />
           <text x={0} y={20} className='ink' fontSize={14}>{cut(showKey(r.key), names - 8, 14)}</text>
           <rect x={names} y={8} width={Math.max(1, (Math.max(0, r.now) / max) * span)} height={15} fill='var(--now)' />

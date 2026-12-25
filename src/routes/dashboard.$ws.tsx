@@ -79,7 +79,8 @@ function Loaded({ store, initial }: { store: LiveStore | LocalStore; initial: Wo
   );
 
   const span = dataSpan(meta);
-  const time = useLinkedTime(meta, search, store);
+  // The sample is seasonal, so it opens against the same weeks a year before.
+  const time = useLinkedTime(meta, search, store, store.mode === 'try' ? 'year' : 'previous');
   const filters = useMemo(() => search.f ?? [], [search.f]);
   const setFilters = useCallback((f: Filter[]) => void navigate({ to: '.', resetScroll: false, search: (p) => ({ ...p, f: someFilters(f) }) }), [navigate]);
   const value = useMemo(() => ({ store, meta, version, refresh, filters, setFilters, allowed: null }), [store, meta, version, refresh, filters, setFilters]);

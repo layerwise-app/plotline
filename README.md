@@ -37,7 +37,7 @@ The sample is Skerry Line, a fictional ferry company with 5 routes, 4 boats, and
 
 The change shows on the landing page, in try mode, and in "Load the sample data". Two places keep an older copy:
 
-- **A browser that already opened try mode.** Choose **Reset** there to load the new sample.
+- **A browser that already opened try mode.** Choose **Reset** there to load the new sample. On a phone, it is in the workspace menu.
 - **A workspace that already loaded the sample.** Delete its 3 tables, then load the sample again.
 
 The sample's metrics, dashboards, and notes are in `src/sample/workspace.ts`. `public/og-image.jpg`, the picture in link previews, is a screenshot, so replace it by hand.

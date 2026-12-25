@@ -47,7 +47,7 @@ export function Shell({ children, ruler, metricId }: { children: ReactNode; rule
           <WorkspaceMenu />
           <nav aria-label='Main' className='ml-4 hidden h-full md:flex'><Tabs path={path} /></nav>
           <span className='grow' />
-          {store.mode === 'try' && <TryActions store={store as LocalStore} />}
+          {store.mode === 'try' && <TryActions />}
           <Button variant='ghost' size='icon-sm' className='hidden sm:inline-flex' aria-label='Keyboard shortcuts' title='Keyboard shortcuts (?)' onClick={() => setHelp(true)}><KeyboardIcon /></Button>
           <ThemeButton />
         </div>
@@ -77,17 +77,24 @@ function Tabs({ path, phone }: { path: string; phone?: boolean }) {
   });
 }
 
-function TryActions({ store }: { store: LocalStore }) {
-  const { refresh } = useWorkspace();
+function useReset() {
+  const { store, refresh } = useWorkspace();
   const navigate = useNavigate();
+  return async () => {
+    await (store as LocalStore).reset();
+    await refresh('data');
+    // Named, because a link that leaves the dates out keeps them.
+    await navigate({ to: '/dashboard/$ws', params: { ws: 'try' }, search: { from: undefined, to: undefined, vs: undefined, step: undefined } });
+    toast('The sample is back to how it started.');
+  };
+}
+
+/** On a phone, Reset is in the workspace menu, so the name has room. */
+function TryActions() {
+  const reset = useReset();
   return (
     <>
-      <Button variant='ghost' size='sm' onClick={async () => {
-        await store.reset();
-        await refresh('data');
-        await navigate({ to: '/dashboard/$ws', params: { ws: 'try' }, search: {} });
-        toast('The sample is back to how it started.');
-      }}>Reset</Button>
+      <Button variant='ghost' size='sm' className='hidden sm:inline-flex' onClick={reset}>Reset</Button>
       <Button size='sm' asChild><Link to='/sign-up'>Create account</Link></Button>
     </>
   );
@@ -97,13 +104,14 @@ function WorkspaceMenu() {
   const { meta, store } = useWorkspace();
   const navigate = useNavigate();
   const live = store.mode === 'live';
+  const reset = useReset();
   const list = useQuery({ queryKey: ['workspaces'], queryFn: () => listWorkspaces(), enabled: live });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button className='-ml-1 flex h-9 min-w-0 items-center gap-2 rounded-sm px-1 text-left hover:bg-muted'>
           <Mark size={26} />
-          <span className='max-w-28 truncate font-semibold min-[420px]:max-w-52'>{meta.name}</span>
+          <span className='max-w-52 truncate font-semibold'>{meta.name}</span>
           {!live && <span className='eyebrow hidden sm:inline'>Sample</span>}
           <ChevronDownIcon className='size-4 shrink-0 text-muted-foreground' aria-hidden='true' />
         </button>
@@ -123,6 +131,7 @@ function WorkspaceMenu() {
           </>
         )}
         <DropdownMenuItem asChild><Link to='/dashboard/$ws/settings' params={{ ws: meta.id }}>{live ? 'People and settings' : 'Settings'}</Link></DropdownMenuItem>
+        {!live && <DropdownMenuItem className='sm:hidden' onSelect={() => void reset()}>Reset the sample</DropdownMenuItem>}
         <DropdownMenuSeparator />
         {live ? (
           <DropdownMenuItem onSelect={async () => {

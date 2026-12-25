@@ -209,7 +209,7 @@ export function sentence(m: Measure, x: Explanation, split: string): string {
   if (!lead || !lead.units) return `No single ${split.toLowerCase()} stands out.`;
   const word = x.totalUnits < 0 ? 'drop' : 'rise';
   const same = lead.units < 0 === x.totalUnits < 0;
-  const verb = lead.state === 'new' ? ', with none the period before,' : lead.state === 'gone' ? ', with none in this period,' : '';
+  const verb = lead.state === 'new' ? ', with none in the earlier period,' : lead.state === 'gone' ? ', with none in this period,' : '';
   if (!same) return `${showKey(lead.key)}${verb} moved ${abs(lead.units)} against the ${word} of ${abs(x.totalUnits)}.`;
   if (Math.abs(lead.units) > Math.abs(x.totalUnits))
     return `${showKey(lead.key)}${verb} accounts for more than the whole ${word}: ${abs(lead.units)}, partly offset by the rest.`;

@@ -28,7 +28,7 @@ export function Explain({ view, heading }: { view: ExplainView; heading: RefObje
   const metric = useMetric(view.metricId);
   const [filters, setFilters] = useState<Filter[]>(view.filters);
   const [picked, setPicked] = useState<string | null>(null);
-  const [compare, setCompare] = useState<Compare>(time.compare.kind === 'range' ? { kind: 'previous' } : time.compare);
+  const [compare, setCompare] = useState<Compare>(view.compare ?? (time.compare.kind === 'range' ? { kind: 'previous' } : time.compare));
   const { range } = view;
   const before = compareRange(range, compare);
   const ranges = [range, before];
@@ -166,7 +166,7 @@ export function Explain({ view, heading }: { view: ExplainView; heading: RefObje
             ))}
             {also.data?.map((c) => (
               <li key={c.metric.id}>
-                <button className='w-full py-2 text-left hover:bg-wash' onClick={() => push({ type: 'explain', metricId: c.metric.id, range, filters })}>
+                <button className='w-full py-2 text-left hover:bg-wash' onClick={() => push({ type: 'explain', metricId: c.metric.id, range, filters, compare })}>
                   <span className='figures'>
                     <b className='font-medium'>{c.metric.name}</b> went from {show(c.x.prev, c.metric.unit)} to {show(c.x.cur, c.metric.unit)}.
                   </span>{' '}

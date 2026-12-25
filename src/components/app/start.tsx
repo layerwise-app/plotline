@@ -47,7 +47,7 @@ export function FirstSteps() {
             try {
               await loadSample(store, meta, setProgress);
               await refresh('data');
-              await navigate({ to: '/dashboard/$ws', params: { ws: meta.id }, search: {} });
+              await navigate({ to: '/dashboard/$ws', params: { ws: meta.id }, search: { vs: 'year' } });
             } catch (e) {
               toast.error((e as Error).message);
             } finally {

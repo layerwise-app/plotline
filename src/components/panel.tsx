@@ -1,6 +1,6 @@
 import { ArrowLeftIcon, XIcon } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Range } from '~/core/dates';
+import type { Compare, Range } from '~/core/dates';
 import type { Chart, Filter, Note } from '~/core/types';
 import { Button } from '~/components/ui/button';
 import { Explain } from './explain';
@@ -11,7 +11,11 @@ import { NoteDialog } from './notes';
  * The page's side panel. Explanations and opened numbers share it, one on top
  * of the other, so there is always a way back.
  */
-export type ExplainView = { type: 'explain'; metricId: string; range: Range; filters: Filter[]; chart?: Chart | null };
+export type ExplainView = {
+  type: 'explain'; metricId: string; range: Range; filters: Filter[]; chart?: Chart | null;
+  /** What a sentence on the page compared with, when that isn't the ruler's choice. */
+  compare?: Compare;
+};
 export type NumberView = { type: 'number'; metricId: string; range: Range; filters: Filter[]; chart?: Chart | null };
 type View = ExplainView | NumberView;
 type Panel = {
@@ -57,7 +61,7 @@ export function PanelHost({ inline = false }: { inline?: boolean }) {
   const { stack, back, close } = usePanel();
   const view = stack[stack.length - 1];
   const heading = useRef<HTMLHeadingElement>(null);
-  const key = view && JSON.stringify([view.type, view.metricId, view.range, view.filters, stack.length]);
+  const key = view && JSON.stringify([view.type, view.metricId, view.range, view.filters, view.type === 'explain' && view.compare, stack.length]);
   useEffect(() => {
     if (key) heading.current?.focus({ preventScroll: true });
   }, [key]);

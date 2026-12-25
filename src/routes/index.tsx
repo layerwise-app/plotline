@@ -79,7 +79,7 @@ function Hero() {
   const store = useMemo(() => new LandingStore(), []);
   const time = useMemo(() => {
     const t = landingMeta.tables[0];
-    return new TimeStore({ first: t.firstDay!, last: t.lastDay!, range: { from: week.range.to - 41, to: week.range.to }, compare: { kind: 'previous' }, grain: 'auto' });
+    return new TimeStore({ first: t.firstDay!, last: t.lastDay!, range: { from: week.range.to - 41, to: week.range.to }, compare: { kind: 'year' }, grain: 'auto' });
   }, []);
   const value = useMemo(() => ({ store, meta: landingMeta, version: 1, refresh: async () => {}, filters, setFilters, allowed: null }), [store, filters]);
   // The rows are generated once the page is quiet, so the first click is instant.
@@ -105,10 +105,13 @@ function Demo() {
   return (
     <section className='mx-auto max-w-[1520px] px-4 pt-6 sm:px-8 sm:pt-10'>
       <div className='grid items-end gap-x-12 gap-y-4 lg:grid-cols-[minmax(0,8fr)_minmax(0,5fr)]'>
+        <div>
+        <p className='figures mb-1 text-lg'><b className='font-medium'>{showRange(week.range)}</b> <span className='text-muted-foreground'>against the week before</span></p>
         <h1 className='max-w-4xl text-[2.125rem] leading-[2.5rem] font-semibold sm:text-[3.25rem] sm:leading-[3.625rem]'>
           Revenue {fell ? 'fell' : 'rose'} {showPercentChange(week.now, week.then).slice(1)} last week.{' '}
-          <button className='opens text-left text-now decoration-2 decoration-solid underline-offset-[0.14em]' onClick={() => open({ type: 'explain', metricId: 'revenue', range: week.range, filters: [] })}>Click the {fell ? 'drop' : 'rise'}</button> to see where.
+          <button className='opens text-left text-now decoration-2 decoration-solid underline-offset-[0.14em]' onClick={() => open({ type: 'explain', metricId: 'revenue', range: week.range, filters: [], compare: { kind: 'previous' } })}>Click the {fell ? 'drop' : 'rise'}</button> to see where.
         </h1>
+        </div>
         <div>
           <p className='max-w-xl text-lg leading-7 text-muted-foreground'>Plotline is an analytics dashboard for small teams. It shows what changed in your numbers, when, and which part of the business accounts for it. This one belongs to {landingMeta.name}, a ferry company we made up.</p>
           <div className='mt-4 flex flex-wrap gap-2'>
@@ -119,7 +122,7 @@ function Demo() {
       </div>
       <div className={cn('mt-8 grid gap-x-6 border-t border-foreground pt-4', on && 'lg:grid-cols-[minmax(0,1fr)_26rem]')}>
         <div className='min-w-0'>
-          <ChartPlate chart={chart} heading='h2' height={400} />
+          <ChartPlate chart={chart} heading='h2' height={400} dated />
           <p className='eyebrow mt-1 mb-4'>Click a point, or drag across any dip or peak. On a phone, drag to read values, then tap Explain.</p>
           <Ruler metricId='revenue' inline />
           <p className='eyebrow py-2'>Drag the blue window to move through 18 months. The chart, the gray line, and the numbers follow it.</p>
@@ -150,7 +153,7 @@ function Plates() {
               <div>
                 <p className='eyebrow'>{showRange(p.range)}</p>
                 <h3 className='text-xl font-semibold'>
-                  <Link to='/dashboard/$ws' params={{ ws: 'try' }} search={{ m: p.metric, from: isoDay(p.view.from), to: isoDay(p.view.to) }} className='after:absolute after:inset-0'>{p.title}</Link>
+                  <Link to='/dashboard/$ws' params={{ ws: 'try' }} search={{ m: p.metric, from: isoDay(p.view.from), to: isoDay(p.view.to), vs: 'previous' }} className='after:absolute after:inset-0'>{p.title}</Link>
                 </h3>
                 <p className='mt-1 max-w-xl'>{p.words}</p>
               </div>

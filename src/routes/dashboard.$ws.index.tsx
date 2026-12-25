@@ -11,7 +11,7 @@ import { show, showPercentChange } from '~/core/format';
 import type { Chart, Metric } from '~/core/types';
 import { unusualRule } from '~/core/unusual';
 import { FirstSteps } from '~/components/app/start';
-import { ChartPlate, Delta } from '~/components/chart/plate';
+import { ChartPlate, RulerDates, Delta } from '~/components/chart/plate';
 import { Spark } from '~/components/chart/shapes';
 import { AddFilter, FilterChips } from '~/components/filters';
 import { Num, usePanel } from '~/components/panel';
@@ -60,18 +60,18 @@ function Filled() {
     <div>
       <header className='mb-6 flex flex-wrap items-end justify-between gap-x-8 gap-y-3'>
         <div className='min-h-[6.25rem] max-w-3xl' data-testid='lead'>
+          {!first && <p className='figures mb-1'><b className='font-medium'>{showRange(week)}</b> <span className='text-muted-foreground'>against the week before</span></p>}
           <h1 className='text-[1.75rem] leading-9 font-semibold sm:text-[2.125rem] sm:leading-[2.625rem]'>
             {top ? `${main.name} ${top.x.totalUnits < 0 ? 'fell' : 'rose'} ${top.x.prev ? showPercentChange(top.x.cur, top.x.prev).slice(1) : ''} last week, to ${showUnits(top.measure, top.x, top.x.curUnits)}` : first ? `${main.name}, week by week` : steady ? `${main.name} held steady last week` : <span className='block h-10 w-80 max-w-full bg-muted' />}
           </h1>
           {top && (
             <p className='mt-1.5 text-lg leading-7'>
               {top.split && <span>{sentence(top.measure, top.x, top.split)} </span>}
-              <button className='opens text-now' onClick={() => open({ type: 'explain', metricId: main.id, range: week, filters })}>See what changed</button>
+              <button className='opens text-now' onClick={() => open({ type: 'explain', metricId: main.id, range: week, filters, compare: { kind: 'previous' } })}>See what changed</button>
             </p>
           )}
           {first && start !== null && <p className='mt-1.5 text-lg text-muted-foreground'>The data starts on {showDay(start)}. Once there are 2 full weeks, this page says what changed.</p>}
           {steady && !first && <p className='mt-1.5 text-lg text-muted-foreground'>The change from the week before is under 3%.</p>}
-          {!first && <p className='eyebrow mt-1'>{showRange(week)}, against the week before</p>}
         </div>
         <div className='flex flex-wrap items-center gap-2'>
           <FilterChips filters={filters} onChange={setFilters} />
@@ -79,22 +79,24 @@ function Filled() {
         </div>
       </header>
 
-      <ChartPlate chart={chart} heading='h2' height={380} />
+      <ChartPlate chart={chart} heading='h2' height={380} dated />
       <Rule />
 
       <div className='mt-12 grid gap-x-12 gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]'>
         <section>
-          <div className='flex items-baseline justify-between border-b border-foreground pb-1.5'>
+          <div className='flex items-baseline justify-between'>
             <h2 className='text-[1.0625rem] font-semibold'>Metrics you follow</h2>
             <Link to='/dashboard/$ws/data' params={{ ws: meta.id }} search={{ tab: 'metrics' }} className='text-sm text-muted-foreground underline underline-offset-3 hover:text-foreground'>Change</Link>
           </div>
+          <div className='border-b border-foreground pb-1.5'><RulerDates /></div>
           <table className='figures w-full text-[0.9375rem]'>
             <thead className='sr-only'><tr><th>Metric</th><th>Trend</th><th>This period</th><th>Change</th></tr></thead>
             <tbody>{followed.map((x) => <MetricRow key={x.id} metric={x} on={x === main} />)}</tbody>
           </table>
         </section>
         <section>
-          <h2 className='border-b border-foreground pb-1.5 text-[1.0625rem] font-semibold'>Largest changes since the week before</h2>
+          <h2 className='text-[1.0625rem] font-semibold'>Largest changes last week</h2>
+          <p className='figures border-b border-foreground pb-1.5 text-sm'><b className='font-medium'>{showRange(week)}</b> <span className='text-muted-foreground'>against {showRange(before)}</span></p>
           {changes.isError ? (
             <p className='py-3 text-destructive'>The changes could not be computed. Reload the page to try again.</p>
           ) : !changes.data ? (
@@ -103,7 +105,7 @@ function Filled() {
             <ol className={cn('divide-y', changes.isPlaceholderData && 'opacity-60')}>
               {changes.data.map((c) => (
                 <li key={c.metric.id}>
-                  <button className='w-full py-2.5 text-left leading-6 hover:bg-wash' onClick={() => open({ type: 'explain', metricId: c.metric.id, range: week, filters })}>
+                  <button className='w-full py-2.5 text-left leading-6 hover:bg-wash' onClick={() => open({ type: 'explain', metricId: c.metric.id, range: week, filters, compare: { kind: 'previous' } })}>
                     <b className='font-medium'>
                       {c.metric.name} {c.x.totalUnits < 0 ? 'fell' : 'rose'} from {show(c.x.prev, c.metric.unit)} to {show(c.x.cur, c.metric.unit)}.
                     </b>{' '}

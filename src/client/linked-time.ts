@@ -8,8 +8,11 @@ import { dataSpan } from './workspace';
 
 type Dates = Pick<PageSearch, 'from' | 'to' | 'vs' | 'step'>;
 
-/** The page's clock, kept in step with the address bar in both directions. */
-export function useLinkedTime(meta: WorkspaceMeta, search: Dates, owner: unknown): TimeStore {
+/**
+ * The page's clock, kept in step with the address bar in both directions.
+ * `against` is the comparison it opens with when the link names none.
+ */
+export function useLinkedTime(meta: WorkspaceMeta, search: Dates, owner: unknown, against: 'previous' | 'year' = 'previous'): TimeStore {
   const navigate = useNavigate();
   const span = dataSpan(meta);
   const [first, last, whole] = span ? [span.first, span.last, span.whole] : [0, 0, 0];
@@ -17,7 +20,7 @@ export function useLinkedTime(meta: WorkspaceMeta, search: Dates, owner: unknown
     const today = Math.floor(Date.now() / 86_400_000);
     const s = span ?? { first: today - 55, last: today, whole: today };
     const usual: Range = { from: s.whole - 55, to: s.whole };
-    return new TimeStore({ first: s.first, last: s.last, range: readRange(search) ?? usual, compare: readCompare(search.vs), grain: search.step ?? 'auto' });
+    return new TimeStore({ first: s.first, last: s.last, range: readRange(search) ?? usual, compare: readCompare(search.vs, against), grain: search.step ?? 'auto' });
     // A new clock only when data first appears; later changes update it below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, span === null]);
@@ -29,7 +32,7 @@ export function useLinkedTime(meta: WorkspaceMeta, search: Dates, owner: unknown
   const linked = `${search.from}|${search.to}|${search.vs}|${search.step}`;
   useEffect(() => {
     const usual: Range = { from: whole - 55, to: whole };
-    if (last) time.set({ range: readRange(search) ?? usual, compare: readCompare(search.vs), grain: search.step ?? 'auto' });
+    if (last) time.set({ range: readRange(search) ?? usual, compare: readCompare(search.vs, against), grain: search.step ?? 'auto' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [linked, time]);
   useEffect(() => {
@@ -44,12 +47,12 @@ export function useLinkedTime(meta: WorkspaceMeta, search: Dates, owner: unknown
           to: '.',
           replace: true,
           resetScroll: false,
-          search: (p: PageSearch) => ({ ...p, from: usual ? undefined : isoDay(range.from), to: usual ? undefined : isoDay(range.to), vs: writeCompare(compare), step: grain === 'auto' ? undefined : grain })
+          search: (p: PageSearch) => ({ ...p, from: usual ? undefined : isoDay(range.from), to: usual ? undefined : isoDay(range.to), vs: writeCompare(compare, against), step: grain === 'auto' ? undefined : grain })
         } as never);
       }, 250);
     };
     const stop = time.watchState(write);
     return () => (stop(), clearTimeout(id));
-  }, [time, navigate, first, whole]);
+  }, [time, navigate, first, whole, against]);
   return time;
 }

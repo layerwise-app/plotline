@@ -36,6 +36,12 @@ export function Delta({ metric, now, then, points }: { metric: Metric; now: numb
   );
 }
 
+/** The ruler's dates, in its cobalt, for places that also show other dates. */
+export function RulerDates() {
+  const { range, before } = useTime();
+  return <p className='figures text-sm'><b className='font-medium text-now'>{showRange(range)}</b> <span className='text-muted-foreground'>against {showRange(before)}</span></p>;
+}
+
 type Props = {
   chart: Chart;
   height?: number;
@@ -44,10 +50,12 @@ type Props = {
   handle?: ReactNode;
   heading?: 'h2' | 'h3';
   bare?: boolean;
+  /** Says which dates the chart covers, under its title. */
+  dated?: boolean;
   big?: boolean;
 };
 
-export function ChartPlate({ chart, height: wanted, menu, handle, heading: H = 'h3', bare, big }: Props) {
+export function ChartPlate({ chart, height: wanted, menu, handle, heading: H = 'h3', bare, dated, big }: Props) {
   const { meta, filters, store } = useWorkspace();
   const time = useTime();
   const metric = useMetric(chart.metricIds[0]);
@@ -156,6 +164,7 @@ export function ChartPlate({ chart, height: wanted, menu, handle, heading: H = '
           </DropdownMenu>
         </span>
       </figcaption>
+      {dated && <div className='-mt-2 mb-2'><RulerDates /></div>}
       <div ref={(el) => ((area.current = el), box(el))} data-sheet data-title={title} className='min-w-0' style={{ minHeight: series ? undefined : height }}>{body}</div>
     </figure>
   );

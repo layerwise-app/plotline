@@ -77,22 +77,39 @@ export const categoryColor = (key: string, shown: string[]) => {
   return i < 0 || i > 5 ? 'var(--cat-rest)' : `var(--cat-${i + 1})`;
 };
 
-/** Notes in view, with text where it fits and a bare pin where it doesn't. */
-export function placeNotes(notes: Note[], x: (day: number) => number, left: number, right: number, words: boolean) {
-  let end = -Infinity;
-  return notes
-    .map((n) => ({ note: n, a: x(n.from - 0.5), b: x(n.to + 0.5) }))
-    .filter((p) => p.b >= left && p.a <= right)
-    .map((p) => {
-      const a = Math.max(p.a, left);
-      const b = Math.min(p.b, right);
-      const mid = (a + b) / 2;
-      const w = textWidth(p.note.text) + 6;
-      const flip = a + w > right;
-      const start = flip ? Math.max(left, b - w) : a;
-      const fits = words && start > end + 8 && w <= right - left;
-      if (fits) end = start + w;
-      else end = Math.max(end, b);
-      return { note: p.note, a, b, mid, text: fits ? p.note.text : '', tx: flip ? b : a, anchor: flip ? ('end' as const) : ('start' as const) };
-    });
+/** A note belongs on a chart when at least 1 of its days is in view. */
+const inView = (n: Range, view: Range) => n.to + 1 > view.from && n.from < view.to + 1;
+export type Pin = { note: Note; a: number; b: number; mid: number; text: string; tx: number };
+
+/**
+ * Notes in view. When their words compete for room, the note nearest `peak`,
+ * the day of the largest change, goes first, and then the newest ones. The
+ * first is shortened if it has to be; the others become a bare bracket.
+ */
+export function placeNotes(notes: Note[], view: Range, x: (day: number) => number, left: number, right: number, words: boolean, peak: Day | null = null): Pin[] {
+  const pins = notes.filter((n) => inView(n, view)).map((note): Pin => {
+    const a = Math.max(x(note.from - 0.5), left);
+    const b = Math.min(x(note.to + 0.5), right);
+    return { note, a, b, mid: (a + b) / 2, text: '', tx: a };
+  });
+  if (!words) return pins;
+  const away = (n: Note) => (peak === null ? 0 : Math.max(0, n.from - peak, peak - n.to));
+  const order = [...pins].sort((p, q) => q.note.to - p.note.to || q.note.from - p.note.from);
+  if (peak !== null && order.length) {
+    const near = order.reduce((p, q) => (away(q.note) < away(p.note) ? q : p));
+    order.splice(order.indexOf(near), 1);
+    order.unshift(near);
+  }
+  const taken: [number, number][] = [];
+  order.forEach((p, i) => {
+    const text = i ? p.note.text : cut(p.note.text, right - left - 6);
+    const w = textWidth(text) + 6;
+    if (w > right - left) return;
+    // Starts at the bracket, or ends at it, or slides as far as it must.
+    const tx = p.a + w <= right ? p.a : Math.max(left, p.b - w);
+    if (taken.some(([s, e]) => tx < e + 8 && tx + w > s - 8)) return;
+    taken.push([tx, tx + w]);
+    Object.assign(p, { text, tx });
+  });
+  return pins;
 }

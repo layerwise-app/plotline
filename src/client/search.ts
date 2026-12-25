@@ -8,7 +8,7 @@ const text = z.string().max(80).optional().catch(undefined);
 export const pageSearch = z.object({
   from: day,
   to: day,
-  vs: z.string().regex(/^(year|\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2})$/).optional().catch(undefined),
+  vs: z.string().regex(/^(previous|year|\d{4}-\d{2}-\d{2}\.\.\d{4}-\d{2}-\d{2})$/).optional().catch(undefined),
   step: z.enum(['day', 'week', 'month']).optional().catch(undefined),
   f: z
     .array(z.object({ column: z.string().max(80), values: z.array(z.string().max(200)).max(200), not: z.boolean().optional() }))
@@ -23,12 +23,13 @@ export const pageSearch = z.object({
 });
 export type PageSearch = z.output<typeof pageSearch>;
 
-export function readCompare(vs: string | undefined): Compare {
-  if (vs === 'year') return { kind: 'year' };
+/** `usual` is the comparison a page opens with; links leave it out. */
+export function readCompare(vs: string | undefined, usual: 'previous' | 'year' = 'previous'): Compare {
+  if (vs === 'year' || vs === 'previous') return { kind: vs };
   const [a, b] = (vs ?? '').split('..').map((x) => parseDay(x));
-  return a !== null && b !== null && a !== undefined && b !== undefined && b >= a ? { kind: 'range', from: a, to: b } : { kind: 'previous' };
+  return a !== null && b !== null && a !== undefined && b !== undefined && b >= a ? { kind: 'range', from: a, to: b } : { kind: usual };
 }
-export const writeCompare = (c: Compare) => (c.kind === 'previous' ? undefined : c.kind === 'year' ? 'year' : `${isoDay(c.from)}..${isoDay(c.to)}`);
+export const writeCompare = (c: Compare, usual: 'previous' | 'year' = 'previous') => (c.kind === usual ? undefined : c.kind === 'range' ? `${isoDay(c.from)}..${isoDay(c.to)}` : c.kind);
 export function readRange(s: { from?: string; to?: string }): Range | null {
   const a = s.from ? parseDay(s.from) : null;
   const b = s.to ? parseDay(s.to) : null;

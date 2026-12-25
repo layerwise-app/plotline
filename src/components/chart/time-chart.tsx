@@ -6,6 +6,7 @@ import { points, rankKeys, sumOfKeys, type Point, type Series } from '~/core/met
 import { REST, type Metric, type Note } from '~/core/types';
 import { unusualDays } from '~/core/unusual';
 import { Button } from '~/components/ui/button';
+import { NoteButtons } from './note-buttons';
 import { Reading, usePointing, type Bin } from './pointer';
 import { categoryColor, cut, placeNotes, spread, textWidth, xTicks, yTicks } from './scale';
 
@@ -75,7 +76,8 @@ export const TimeChart = memo(function TimeChart(props: Props) {
       ? null
       : now.map((p): Point => {
           const r = { from: p.from - shift, to: p.to - shift };
-          const inside = r.to >= series.from && r.from < series.from + series.days;
+          // A week or month the data starts inside would look like a climb from 0.
+          const inside = r.from >= series.from && r.from < series.from + series.days;
           return { ...r, value: inside ? sumOfKeys(series, g.keys, r) : null, state: 'ok' };
         });
     return { ...g, label: showKey(g.key), now, then: back };
@@ -163,7 +165,8 @@ export const TimeChart = memo(function TimeChart(props: Props) {
   const at = hover ? tracks[0].now.findIndex((p) => p.from === hover.from) : -1;
 
   const barW = Math.max(1, Math.min(26, px * (tracks[0].now[0] ? rangeLength(tracks[0].now[0]) : 1) - (px > 4 ? 2 : 0.5)));
-  const pins = placeNotes(props.notes, xd, m.left, m.left + pw, !compact);
+  const peak = unusual.filter((u) => u.day >= view.from && u.day <= view.to).reduce<(typeof unusual)[number] | null>((a, u) => (a && Math.abs(a.value - a.usual) >= Math.abs(u.value - u.usual) ? a : u), null);
+  const pins = placeNotes(props.notes, view, xd, m.left, m.left + pw, !compact, peak?.day ?? null);
   const missing = tracks[0].now.filter((p) => p.state === 'missing' && p.to <= time.last && p.from >= time.first);
 
   // A steady stack is named beside its last full bar, so a quiet final day
@@ -343,12 +346,11 @@ export const TimeChart = memo(function TimeChart(props: Props) {
           </g>
         )}
         {pins.map((p) => (
-          <g key={p.note.id} className={props.onOpenNote ? 'cursor-pointer' : ''} onClick={() => props.onOpenNote?.(p.note)}>
-            <title>{p.note.text}</title>
+          <g key={p.note.id}>
             <line x1={p.mid} x2={p.mid} y1={m.top - 7} y2={m.top + ph} stroke='var(--foreground)' strokeOpacity={0.35} />
             {p.b - p.a > 8 && p.note.to > p.note.from ? <path d={`M${p.a} ${m.top - 3}V${m.top - 7}H${p.b}V${m.top - 3}`} fill='none' stroke='var(--foreground)' /> : <circle cx={p.mid} cy={m.top - 7} r={2.5} fill='var(--foreground)' />}
             {p.text && (
-              <text x={p.tx} y={m.top - 13} textAnchor={p.anchor} className='ink halo'>
+              <text x={p.tx} y={m.top - 13} className='ink halo'>
                 {p.text}
               </text>
             )}
@@ -357,6 +359,7 @@ export const TimeChart = memo(function TimeChart(props: Props) {
         {props.onExplain && <rect {...point.layer} x={m.left} y={m.top - 4} width={pw} height={ph + 8} fill='transparent' className='cursor-crosshair' style={{ touchAction: 'pan-y' }} />}
       </svg>
       <span className='sr-only' aria-live='polite'>{spoken}</span>
+      <NoteButtons pins={pins} width={width} top={m.top} compact={compact} onOpen={props.onOpenNote} />
       {hover && at >= 0 && (
         <Reading x={hover.x} y={point.touch ? m.top - 14 : m.top + 4} width={width} touch={point.touch}>
           {point.selection ? (

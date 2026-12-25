@@ -33,7 +33,8 @@ Plotline looks like a well-set statistical atlas: white paper, near-black ink, a
 - The current period is a 2.25 px cobalt line, and the period before is a 1.25 px gray one behind it.
 - A partial day is a hollow dot on a dotted line. A missing day is a small cross on the axis. A real 0 is a point at 0.
 - A ring marks an unusual day.
-- Notes hang from the top edge: a dot for 1 day, a bracket for several.
+- Notes hang from the top edge: a dot for 1 day, a bracket for several. When their words compete for room, the note nearest the largest change goes first, then the newest. Every dot and bracket opens its note.
+- When a page shows 2 sets of dates, each heading names its own. The ruler's dates are cobalt, and any others are ink.
 - Waterfall steps are ink: filled for a decrease and outlined for an increase. Totals are gray and cobalt.
 - Every chart has a table view, a CSV, a PNG, and an SVG.
 
