@@ -27,7 +27,7 @@ export const site: Site = {
   description: 'An analytics dashboard for small teams. See what changed in your numbers, when it changed, and which part of the business accounts for it.',
   url: '',
   image: '/og-image.jpg',
-  imageAlt: 'A line chart of ferry revenue with a deep drop in the last week, marked Storm Maren, 11 sailings canceled.',
+  imageAlt: 'A line chart of ferry revenue with a deep drop in the last week, marked with a note about a storm.',
   googleSiteVerification: ''
 };
 

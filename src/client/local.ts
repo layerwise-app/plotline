@@ -114,7 +114,7 @@ export function freshWorkspace(rows = generateSample()): Saved {
     const s = engine.span(data[key]);
     tables.push({ id: key, name: t.name, dateName: t.dateName, columns: t.columns, keyColumn: null, partialDay: samplePartialDay, rows: s.rows, firstDay: s.first, lastDay: s.last, hasHours: s.hours });
     imports.push({
-      id: importId, tableId: key, tableName: t.name, mode: 'add', source: 'sample', fileName: 'Skerry Line sample', status: 'done',
+      id: importId, tableId: key, tableName: t.name, mode: 'add', source: 'sample', fileName: `${company.name} sample`, status: 'done',
       added: s.rows, removed: 0, skipped: 0, by: 'Plotline', at, mapped: []
     });
   }

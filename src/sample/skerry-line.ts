@@ -1,7 +1,7 @@
 /**
  * Skerry Line, a fictional ferry company. This file is the whole story: edit a
  * fare, a route, or an event here, run `pnpm sample`, and the landing page,
- * try mode, and "Load sample data" all change with it.
+ * try mode, and "Load the sample data" all change with it.
  */
 export const company = {
   name: 'Skerry Line',
@@ -106,7 +106,9 @@ export const events = {
     route: 'Norhaven–Orra',
     /** Sailings canceled on each day, out of 4. */
     canceled: { '2026-10-13': 3, '2026-10-14': 4, '2026-10-15': 4 } as Record<string, number>,
-    note: 'Storm Maren, 11 sailings canceled'
+    get note() {
+      return `${this.name}, ${Object.values(this.canceled).reduce((a, b) => a + b, 0)} sailings canceled`;
+    }
   },
   fareChange: {
     from: '2026-03-02',
@@ -129,6 +131,8 @@ export const events = {
     to: '2026-08-23',
     route: 'Norhaven–Orra',
     factor: 1.85,
-    note: 'Orra Lights festival'
+    get note() {
+      return `${this.name} festival`;
+    }
   }
 };

@@ -16,6 +16,7 @@ import { PanelHost, PanelProvider, usePanel } from '~/components/panel';
 import { Ruler } from '~/components/ruler';
 import { Button } from '~/components/ui/button';
 import type { Plate } from '~/sample/landing';
+import { company, events, routes } from '~/sample/skerry-line';
 import { site, siteUrl } from '~/lib/site';
 import { cn } from '~/lib/utils';
 import { seo } from '~/utils/seo';
@@ -62,7 +63,7 @@ function Home() {
       </main>
       <footer className='mx-auto flex max-w-[1520px] flex-wrap items-center gap-x-8 gap-y-5 border-t border-foreground px-4 py-8 sm:px-8'>
         <span className='flex items-center gap-2 font-semibold'><Mark size={24} /> Plotline</span>
-        <p className='text-sm text-muted-foreground'>Skerry Line is fictional. So are its harbors, boats, and storm.</p>
+        <p className='text-sm text-muted-foreground'>{company.name} is fictional. So are its harbors, boats, and storm.</p>
         <span className='sm:ml-auto'><Badge /></span>
       </footer>
     </div>
@@ -202,7 +203,7 @@ function Meeting() {
         <dl className='mt-6 border-t border-foreground'>
           {[
             ['Every number opens', 'Click one to see its formula, its filters, and the rows it was added up from.'],
-            ['Notes sit on the timeline', 'Pin “Storm Maren” to 3 days once, and it shows on every chart that covers them.'],
+            ['Notes sit on the timeline', `Pin “${events.storm.name}” to ${Object.keys(events.storm.canceled).length} days once, and it shows on every chart that covers them.`],
             ['Present steps through it', 'One chart at a time, full screen, with the arrow keys. Then send the link, with a password if you like.'],
             ['Unusual days are marked', unusualRule.join(' ')]
           ].map(([t, d]) => (
@@ -227,7 +228,7 @@ const curl = `curl -X POST https://your-plotline/api/rows \\
     "batch": "2026-10-18",
     "rows": [{
       "Travel date": "2026-10-18",
-      "Route": "Norhaven–Orra",
+      "Route": "${routes[0].name}",
       "Passengers": 4,
       "Revenue": "90.00"
     }]
@@ -245,7 +246,7 @@ function Yours() {
             <table className='figures w-full min-w-[30rem] text-[0.9375rem]'>
               <thead><tr className='border-b border-foreground text-left font-narrow text-sm'><th className='py-1.5 font-medium'>Travel date</th><th className='font-medium'>Route</th><th className='text-right font-medium'>Passengers</th><th className='text-right font-medium'>Revenue</th></tr></thead>
               <tbody>
-                {[['Oct 16, 2026', 'Norhaven–Orra', '212', '$9,480.50'], ['Oct 17, 2026', 'Norhaven–Orra', '231', '$10,214.00'], ['Oct 18, 2026', 'Selk–Vannick', '88', '$2,907.25']].map((r) => (
+                {[['Oct 16, 2026', routes[0].name, '212', '$9,480.50'], ['Oct 17, 2026', routes[0].name, '231', '$10,214.00'], ['Oct 18, 2026', routes[3].name, '88', '$2,907.25']].map((r) => (
                   <tr key={r[0]} className='border-b'>{r.map((c, i) => <td key={i} className={cn('py-1.5', i > 1 && 'text-right')}>{c}</td>)}</tr>
                 ))}
               </tbody>

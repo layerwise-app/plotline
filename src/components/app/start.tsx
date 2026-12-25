@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { loadSample } from '~/client/sample';
 import { useCan, useWorkspace } from '~/client/workspace';
+import { company } from '~/sample/skerry-line';
 import { Button } from '~/components/ui/button';
 
 /** An empty workspace: 3 steps, or the sample. */
@@ -40,7 +41,7 @@ export function FirstSteps() {
       {!hasRows && store.mode === 'live' && (
         <div className='mt-10'>
           <h2 className='text-lg font-semibold'>Or look around first</h2>
-          <p className='mt-1 max-w-xl text-muted-foreground'>Load Skerry Line, a fictional ferry company with 18 months of bookings, sailings, and site visits. You can delete its 3 tables later.</p>
+          <p className='mt-1 max-w-xl text-muted-foreground'>Load {company.name}, a fictional ferry company with 18 months of bookings, sailings, and site visits. You can delete its 3 tables later.</p>
           <Button variant='outline' className='mt-4' disabled={progress !== null} onClick={async () => {
             setProgress(0);
             try {

@@ -1,5 +1,6 @@
 import { config } from '~/config';
 import type { WorkspaceMeta } from '~/core/types';
+import { company } from '~/sample/skerry-line';
 import type { SampleKey } from '~/sample/generate';
 import type { Store } from './ask';
 
@@ -14,7 +15,7 @@ export async function loadSample(store: Store, meta: WorkspaceMeta, progress: (p
     const t = sampleTables[key];
     const { id } = await store.call('table.save', { ...t, keyColumn: null, partialDay: samplePartialDay });
     tableIds[key] = id;
-    const imp = await store.call('import.start', { tableId: id, mode: 'add', source: 'sample', fileName: 'Skerry Line sample', mapped: t.columns.map((c) => c.id), skipped: 0 });
+    const imp = await store.call('import.start', { tableId: id, mode: 'add', source: 'sample', fileName: `${company.name} sample`, mapped: t.columns.map((c) => c.id), skipped: 0 });
     for (let i = 0; i < rows[key].length; i += config.rowsPerRequest) {
       const part = rows[key].slice(i, i + config.rowsPerRequest);
       await store.call('import.rows', { id: imp.id, rows: part });
