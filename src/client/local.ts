@@ -173,7 +173,7 @@ export class LocalStore implements Store {
     return queries.map((q) => engine.answer(this.table(q.part.tableId), this.data[q.part.tableId], q));
   }
   async ask(a: Ask): Promise<Reply> {
-    const m = askMeasure(this.meta(), a);
+    const m = askMeasure({ ...this.doc, id: 'try', role: 'owner' }, a);
     const [top, bottom] = this.query(askQueries(m, a));
     return { measure: m, top, bottom: bottom ?? null };
   }

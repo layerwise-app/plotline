@@ -39,7 +39,7 @@ const signedIn = createMiddleware({ type: 'function' })
     return next({ context: { user: { id, name, email } } });
   });
 
-/** Values are JSON; `src/client/store.ts` gives each action its types. */
+/** Values are JSON; `src/client/live.ts` gives each action its types. */
 const anyInput = (data: { ws: string; op: string; json: string }) =>
   z.object({ ws: z.string().max(64), op: z.string().max(40), json: z.string().max(8_000_000) }).parse(data);
 

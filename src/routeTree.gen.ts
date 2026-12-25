@@ -10,25 +10,35 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as TryRouteImport } from './routes/try'
 import { Route as ApiRowsRouteImport } from './routes/api/rows'
+import { Route as DashboardIndexRouteImport } from './routes/dashboard.index'
+import { Route as DashboardWsRouteImport } from './routes/dashboard.$ws'
+import { Route as DashboardNewRouteImport } from './routes/dashboard.new'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
+import { Route as ShareTokenRouteImport } from './routes/share.$token'
 import { Route as SignInOtpRouteImport } from './routes/sign-in_.otp'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as ApiPictureIdRouteImport } from './routes/api/picture.$id'
+import { Route as DashboardWsIndexRouteImport } from './routes/dashboard.$ws.index'
+import { Route as DashboardWsDataRouteImport } from './routes/dashboard.$ws.data'
+import { Route as DashboardWsExploreRouteImport } from './routes/dashboard.$ws.explore'
+import { Route as DashboardWsSettingsRouteImport } from './routes/dashboard.$ws.settings'
+import { Route as DashboardWsUploadRouteImport } from './routes/dashboard.$ws.upload'
+import { Route as DashboardWsBoardsIndexRouteImport } from './routes/dashboard.$ws.boards.index'
+import { Route as DashboardWsBoardsIdRouteImport } from './routes/dashboard.$ws.boards.$id'
+import { Route as DashboardWsMetricsIdRouteImport } from './routes/dashboard.$ws.metrics.$id'
+import { Route as DashboardWsPresentIdRouteImport } from './routes/dashboard.$ws.present.$id'
+import { Route as DashboardWsTablesIdRouteImport } from './routes/dashboard.$ws.tables.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -56,9 +66,39 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TryRoute = TryRouteImport.update({
+  id: '/try',
+  path: '/try',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiRowsRoute = ApiRowsRouteImport.update({
   id: '/api/rows',
   path: '/api/rows',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardIndexRoute = DashboardIndexRouteImport.update({
+  id: '/dashboard/',
+  path: '/dashboard/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardWsRoute = DashboardWsRouteImport.update({
+  id: '/dashboard/$ws',
+  path: '/dashboard/$ws',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardNewRoute = DashboardNewRouteImport.update({
+  id: '/dashboard/new',
+  path: '/dashboard/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareTokenRoute = ShareTokenRouteImport.update({
+  id: '/share/$token',
+  path: '/share/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInOtpRoute = SignInOtpRouteImport.update({
@@ -76,99 +116,242 @@ const ApiPictureIdRoute = ApiPictureIdRouteImport.update({
   path: '/api/picture/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardWsIndexRoute = DashboardWsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsDataRoute = DashboardWsDataRouteImport.update({
+  id: '/data',
+  path: '/data',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsExploreRoute = DashboardWsExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsSettingsRoute = DashboardWsSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsUploadRoute = DashboardWsUploadRouteImport.update({
+  id: '/upload',
+  path: '/upload',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsBoardsIndexRoute = DashboardWsBoardsIndexRouteImport.update({
+  id: '/boards/',
+  path: '/boards/',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsBoardsIdRoute = DashboardWsBoardsIdRouteImport.update({
+  id: '/boards/$id',
+  path: '/boards/$id',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsMetricsIdRoute = DashboardWsMetricsIdRouteImport.update({
+  id: '/metrics/$id',
+  path: '/metrics/$id',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsPresentIdRoute = DashboardWsPresentIdRouteImport.update({
+  id: '/present/$id',
+  path: '/present/$id',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
+const DashboardWsTablesIdRoute = DashboardWsTablesIdRouteImport.update({
+  id: '/tables/$id',
+  path: '/tables/$id',
+  getParentRoute: () => DashboardWsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/try': typeof TryRoute
   '/api/rows': typeof ApiRowsRoute
+  '/dashboard/$ws': typeof DashboardWsRouteWithChildren
+  '/dashboard/new': typeof DashboardNewRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/share/$token': typeof ShareTokenRoute
   '/sign-in/otp': typeof SignInOtpRoute
+  '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/picture/$id': typeof ApiPictureIdRoute
+  '/dashboard/$ws/data': typeof DashboardWsDataRoute
+  '/dashboard/$ws/explore': typeof DashboardWsExploreRoute
+  '/dashboard/$ws/settings': typeof DashboardWsSettingsRoute
+  '/dashboard/$ws/upload': typeof DashboardWsUploadRoute
+  '/dashboard/$ws/': typeof DashboardWsIndexRoute
+  '/dashboard/$ws/boards/$id': typeof DashboardWsBoardsIdRoute
+  '/dashboard/$ws/metrics/$id': typeof DashboardWsMetricsIdRoute
+  '/dashboard/$ws/present/$id': typeof DashboardWsPresentIdRoute
+  '/dashboard/$ws/tables/$id': typeof DashboardWsTablesIdRoute
+  '/dashboard/$ws/boards/': typeof DashboardWsBoardsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/try': typeof TryRoute
   '/api/rows': typeof ApiRowsRoute
+  '/dashboard/new': typeof DashboardNewRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/share/$token': typeof ShareTokenRoute
   '/sign-in/otp': typeof SignInOtpRoute
+  '/dashboard': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/picture/$id': typeof ApiPictureIdRoute
+  '/dashboard/$ws/data': typeof DashboardWsDataRoute
+  '/dashboard/$ws/explore': typeof DashboardWsExploreRoute
+  '/dashboard/$ws/settings': typeof DashboardWsSettingsRoute
+  '/dashboard/$ws/upload': typeof DashboardWsUploadRoute
+  '/dashboard/$ws': typeof DashboardWsIndexRoute
+  '/dashboard/$ws/boards/$id': typeof DashboardWsBoardsIdRoute
+  '/dashboard/$ws/metrics/$id': typeof DashboardWsMetricsIdRoute
+  '/dashboard/$ws/present/$id': typeof DashboardWsPresentIdRoute
+  '/dashboard/$ws/tables/$id': typeof DashboardWsTablesIdRoute
+  '/dashboard/$ws/boards': typeof DashboardWsBoardsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/dashboard': typeof DashboardRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/try': typeof TryRoute
   '/api/rows': typeof ApiRowsRoute
+  '/dashboard/$ws': typeof DashboardWsRouteWithChildren
+  '/dashboard/new': typeof DashboardNewRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/share/$token': typeof ShareTokenRoute
   '/sign-in_/otp': typeof SignInOtpRoute
+  '/dashboard/': typeof DashboardIndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/api/picture/$id': typeof ApiPictureIdRoute
+  '/dashboard/$ws/data': typeof DashboardWsDataRoute
+  '/dashboard/$ws/explore': typeof DashboardWsExploreRoute
+  '/dashboard/$ws/settings': typeof DashboardWsSettingsRoute
+  '/dashboard/$ws/upload': typeof DashboardWsUploadRoute
+  '/dashboard/$ws/': typeof DashboardWsIndexRoute
+  '/dashboard/$ws/boards/$id': typeof DashboardWsBoardsIdRoute
+  '/dashboard/$ws/metrics/$id': typeof DashboardWsMetricsIdRoute
+  '/dashboard/$ws/present/$id': typeof DashboardWsPresentIdRoute
+  '/dashboard/$ws/tables/$id': typeof DashboardWsTablesIdRoute
+  '/dashboard/$ws/boards/': typeof DashboardWsBoardsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/dashboard'
     | '/forgot-password'
     | '/robots.txt'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
+    | '/try'
     | '/api/rows'
+    | '/dashboard/$ws'
+    | '/dashboard/new'
+    | '/invite/$token'
+    | '/share/$token'
     | '/sign-in/otp'
+    | '/dashboard/'
     | '/api/auth/$'
     | '/api/picture/$id'
+    | '/dashboard/$ws/data'
+    | '/dashboard/$ws/explore'
+    | '/dashboard/$ws/settings'
+    | '/dashboard/$ws/upload'
+    | '/dashboard/$ws/'
+    | '/dashboard/$ws/boards/$id'
+    | '/dashboard/$ws/metrics/$id'
+    | '/dashboard/$ws/present/$id'
+    | '/dashboard/$ws/tables/$id'
+    | '/dashboard/$ws/boards/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/dashboard'
     | '/forgot-password'
     | '/robots.txt'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
+    | '/try'
     | '/api/rows'
+    | '/dashboard/new'
+    | '/invite/$token'
+    | '/share/$token'
     | '/sign-in/otp'
+    | '/dashboard'
     | '/api/auth/$'
     | '/api/picture/$id'
+    | '/dashboard/$ws/data'
+    | '/dashboard/$ws/explore'
+    | '/dashboard/$ws/settings'
+    | '/dashboard/$ws/upload'
+    | '/dashboard/$ws'
+    | '/dashboard/$ws/boards/$id'
+    | '/dashboard/$ws/metrics/$id'
+    | '/dashboard/$ws/present/$id'
+    | '/dashboard/$ws/tables/$id'
+    | '/dashboard/$ws/boards'
   id:
     | '__root__'
     | '/'
-    | '/dashboard'
     | '/forgot-password'
     | '/robots.txt'
     | '/sign-in'
     | '/sign-up'
     | '/sitemap.xml'
+    | '/try'
     | '/api/rows'
+    | '/dashboard/$ws'
+    | '/dashboard/new'
+    | '/invite/$token'
+    | '/share/$token'
     | '/sign-in_/otp'
+    | '/dashboard/'
     | '/api/auth/$'
     | '/api/picture/$id'
+    | '/dashboard/$ws/data'
+    | '/dashboard/$ws/explore'
+    | '/dashboard/$ws/settings'
+    | '/dashboard/$ws/upload'
+    | '/dashboard/$ws/'
+    | '/dashboard/$ws/boards/$id'
+    | '/dashboard/$ws/metrics/$id'
+    | '/dashboard/$ws/present/$id'
+    | '/dashboard/$ws/tables/$id'
+    | '/dashboard/$ws/boards/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  DashboardRoute: typeof DashboardRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  TryRoute: typeof TryRoute
   ApiRowsRoute: typeof ApiRowsRoute
+  DashboardWsRoute: typeof DashboardWsRouteWithChildren
+  DashboardNewRoute: typeof DashboardNewRoute
+  InviteTokenRoute: typeof InviteTokenRoute
+  ShareTokenRoute: typeof ShareTokenRoute
   SignInOtpRoute: typeof SignInOtpRoute
+  DashboardIndexRoute: typeof DashboardIndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiPictureIdRoute: typeof ApiPictureIdRoute
 }
@@ -180,13 +363,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -224,11 +400,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/try': {
+      id: '/try'
+      path: '/try'
+      fullPath: '/try'
+      preLoaderRoute: typeof TryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/rows': {
       id: '/api/rows'
       path: '/api/rows'
       fullPath: '/api/rows'
       preLoaderRoute: typeof ApiRowsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/': {
+      id: '/dashboard/'
+      path: '/dashboard'
+      fullPath: '/dashboard/'
+      preLoaderRoute: typeof DashboardIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/$ws': {
+      id: '/dashboard/$ws'
+      path: '/dashboard/$ws'
+      fullPath: '/dashboard/$ws'
+      preLoaderRoute: typeof DashboardWsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard/new': {
+      id: '/dashboard/new'
+      path: '/dashboard/new'
+      fullPath: '/dashboard/new'
+      preLoaderRoute: typeof DashboardNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share/$token': {
+      id: '/share/$token'
+      path: '/share/$token'
+      fullPath: '/share/$token'
+      preLoaderRoute: typeof ShareTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in_/otp': {
@@ -252,19 +470,124 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPictureIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard/$ws/': {
+      id: '/dashboard/$ws/'
+      path: '/'
+      fullPath: '/dashboard/$ws/'
+      preLoaderRoute: typeof DashboardWsIndexRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/data': {
+      id: '/dashboard/$ws/data'
+      path: '/data'
+      fullPath: '/dashboard/$ws/data'
+      preLoaderRoute: typeof DashboardWsDataRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/explore': {
+      id: '/dashboard/$ws/explore'
+      path: '/explore'
+      fullPath: '/dashboard/$ws/explore'
+      preLoaderRoute: typeof DashboardWsExploreRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/settings': {
+      id: '/dashboard/$ws/settings'
+      path: '/settings'
+      fullPath: '/dashboard/$ws/settings'
+      preLoaderRoute: typeof DashboardWsSettingsRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/upload': {
+      id: '/dashboard/$ws/upload'
+      path: '/upload'
+      fullPath: '/dashboard/$ws/upload'
+      preLoaderRoute: typeof DashboardWsUploadRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/boards/': {
+      id: '/dashboard/$ws/boards/'
+      path: '/boards'
+      fullPath: '/dashboard/$ws/boards/'
+      preLoaderRoute: typeof DashboardWsBoardsIndexRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/boards/$id': {
+      id: '/dashboard/$ws/boards/$id'
+      path: '/boards/$id'
+      fullPath: '/dashboard/$ws/boards/$id'
+      preLoaderRoute: typeof DashboardWsBoardsIdRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/metrics/$id': {
+      id: '/dashboard/$ws/metrics/$id'
+      path: '/metrics/$id'
+      fullPath: '/dashboard/$ws/metrics/$id'
+      preLoaderRoute: typeof DashboardWsMetricsIdRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/present/$id': {
+      id: '/dashboard/$ws/present/$id'
+      path: '/present/$id'
+      fullPath: '/dashboard/$ws/present/$id'
+      preLoaderRoute: typeof DashboardWsPresentIdRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
+    '/dashboard/$ws/tables/$id': {
+      id: '/dashboard/$ws/tables/$id'
+      path: '/tables/$id'
+      fullPath: '/dashboard/$ws/tables/$id'
+      preLoaderRoute: typeof DashboardWsTablesIdRouteImport
+      parentRoute: typeof DashboardWsRoute
+    }
   }
 }
 
+interface DashboardWsRouteChildren {
+  DashboardWsDataRoute: typeof DashboardWsDataRoute
+  DashboardWsExploreRoute: typeof DashboardWsExploreRoute
+  DashboardWsSettingsRoute: typeof DashboardWsSettingsRoute
+  DashboardWsUploadRoute: typeof DashboardWsUploadRoute
+  DashboardWsIndexRoute: typeof DashboardWsIndexRoute
+  DashboardWsBoardsIdRoute: typeof DashboardWsBoardsIdRoute
+  DashboardWsMetricsIdRoute: typeof DashboardWsMetricsIdRoute
+  DashboardWsPresentIdRoute: typeof DashboardWsPresentIdRoute
+  DashboardWsTablesIdRoute: typeof DashboardWsTablesIdRoute
+  DashboardWsBoardsIndexRoute: typeof DashboardWsBoardsIndexRoute
+}
+
+const DashboardWsRouteChildren: DashboardWsRouteChildren = {
+  DashboardWsDataRoute: DashboardWsDataRoute,
+  DashboardWsExploreRoute: DashboardWsExploreRoute,
+  DashboardWsSettingsRoute: DashboardWsSettingsRoute,
+  DashboardWsUploadRoute: DashboardWsUploadRoute,
+  DashboardWsIndexRoute: DashboardWsIndexRoute,
+  DashboardWsBoardsIdRoute: DashboardWsBoardsIdRoute,
+  DashboardWsMetricsIdRoute: DashboardWsMetricsIdRoute,
+  DashboardWsPresentIdRoute: DashboardWsPresentIdRoute,
+  DashboardWsTablesIdRoute: DashboardWsTablesIdRoute,
+  DashboardWsBoardsIndexRoute: DashboardWsBoardsIndexRoute,
+}
+
+const DashboardWsRouteWithChildren = DashboardWsRoute._addFileChildren(
+  DashboardWsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  DashboardRoute: DashboardRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  TryRoute: TryRoute,
   ApiRowsRoute: ApiRowsRoute,
+  DashboardWsRoute: DashboardWsRouteWithChildren,
+  DashboardNewRoute: DashboardNewRoute,
+  InviteTokenRoute: InviteTokenRoute,
+  ShareTokenRoute: ShareTokenRoute,
   SignInOtpRoute: SignInOtpRoute,
+  DashboardIndexRoute: DashboardIndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiPictureIdRoute: ApiPictureIdRoute,
 }
