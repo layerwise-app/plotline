@@ -103,6 +103,11 @@ export type ImportRecord = {
   at: number;
 };
 
+/** Something that stopped partway. None of its rows count yet. */
+export type Unfinished =
+  | { kind: 'sample'; have: number; parts: number }
+  | { kind: 'csv'; id: string; fingerprint: string | null; fileName: string; tableName: string; have: number; parts: number; by: string };
+
 export type WorkspaceMeta = {
   id: string;
   name: string;
@@ -113,6 +118,7 @@ export type WorkspaceMeta = {
   metrics: Metric[];
   dashboards: Dashboard[];
   notes: Note[];
+  unfinished: Unfinished[];
 };
 
 /** One row on its way in. Categories and numbers are in slot order. */

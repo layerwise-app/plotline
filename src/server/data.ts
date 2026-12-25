@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { config } from '~/config';
+import { zoneSegments } from '~/core/dates';
 import {
   REST,
   type Answer,
@@ -21,8 +22,8 @@ import { UserError } from './errors';
  * Rows and their daily summaries. Everything here writes both in one D1 batch,
  * which is one transaction, so a summary can't drift from its rows.
  */
-type Stmt = D1PreparedStatement;
-const sql = (text: string, ...params: (string | number | null)[]): Stmt =>
+export type Stmt = D1PreparedStatement;
+export const sql = (text: string, ...params: (string | number | null)[]): Stmt =>
   env.DB.prepare(text).bind(...params);
 
 const slots = (t: Pick<TableDef, 'columns'>) => ({
@@ -56,22 +57,41 @@ function summarize(table: Pick<TableDef, 'id' | 'columns'>, importId: string, li
   ];
 }
 
-function insertRows(table: TableDef, importId: string, rows: RowIn[], staged: boolean): Stmt {
+/**
+ * D1 takes at most 2 MB in 1 parameter. A character is at most 3 bytes, so
+ * rows travel in pieces of up to 600,000 characters of JSON.
+ */
+const pieceSize = 600_000;
+/** Writes many rows per statement. With `open`, only while that import is unfinished. */
+function insertRows(table: Pick<TableDef, 'id' | 'columns'>, importId: string, rows: RowIn[], open: boolean): Stmt[] {
   const { c, n } = slots(table);
   const fields = ['day', 'hour', 'at', ...c, ...n];
-  const json = JSON.stringify(rows.map((r) => [r.day, r.hour, r.at, ...r.c, ...r.n]));
-  return sql(
+  const text =
     `INSERT INTO data_row (table_id, import_id, removed_by, ${fields.join(', ')})
-     SELECT ?, ?, ?, ${fields.map((_, i) => `json_extract(value, '$[${i}]')`).join(', ')} FROM json_each(?)`,
-    table.id, importId, staged ? importId : null, json
-  );
+     SELECT ?, ?, ?, ${fields.map((_, i) => `json_extract(value, '$[${i}]')`).join(', ')} FROM json_each(?)` +
+    (open ? ` WHERE EXISTS (SELECT 1 FROM data_import WHERE id = ? AND status = 'open')` : '');
+  const out: Stmt[] = [];
+  let piece: string[] = [];
+  let size = 0;
+  const flush = () => {
+    if (piece.length) out.push(sql(text, table.id, importId, open ? importId : null, `[${piece.join(',')}]`, ...(open ? [importId] : [])));
+    piece = [];
+    size = 0;
+  };
+  for (const r of rows) {
+    const j = JSON.stringify([r.day, r.hour, r.at, ...r.c, ...r.n]);
+    if (size + j.length > pieceSize) flush();
+    piece.push(j);
+    size += j.length + 1;
+  }
+  flush();
+  return out;
 }
 
 /** Checks rows from the browser or an API request against the table. */
-export function checkRows(table: TableDef, rows: RowIn[]) {
+export function checkRows(table: Pick<TableDef, 'columns'>, rows: RowIn[], most: number) {
   const { c, n } = slots(table);
-  if (rows.length > config.rowsPerRequest)
-    throw new UserError(`Send at most ${config.rowsPerRequest.toLocaleString('en-US')} rows at a time.`);
+  if (rows.length > most) throw new UserError(`Send at most ${most.toLocaleString('en-US')} rows at a time.`);
   for (const r of rows) {
     const ok =
       Number.isInteger(r.day) && r.day >= 0 && r.day < 84_000 &&
@@ -92,41 +112,65 @@ export async function liveRows(workspaceId: string, exceptTable?: string): Promi
   ).first<{ n: number }>();
   return r?.n ?? 0;
 }
-const tooMany = () =>
+export const tooMany = () =>
   new UserError(`A workspace holds up to ${config.rowsPerWorkspace.toLocaleString('en-US')} rows. Delete some data first.`);
 
-const hoursFlag = (table: TableDef, rows: RowIn[]): Stmt[] =>
+const hoursFlag = (table: Pick<TableDef, 'id' | 'hasHours'>, rows: RowIn[]): Stmt[] =>
   !table.hasHours && rows.some((r) => r.hour !== null)
     ? [sql('UPDATE data_table SET has_hours = 1 WHERE id = ?', table.id)]
     : [];
 
-/** Puts rows aside until `commitImport`. They count nowhere yet. */
-export async function stageRows(table: TableDef, importId: string, rows: RowIn[]) {
-  checkRows(table, rows);
-  await env.DB.batch([insertRows(table, importId, rows, true), ...hoursFlag(table, rows)]);
+type Import = { id: string; mode: ImportMode; mapped: string[]; parts: number; zone: string | null };
+
+/**
+ * Fails the whole transaction unless the condition holds when it runs. SQLite
+ * has no plain way to do that, so it breaks a rule on purpose: a workspace
+ * can't have an empty name.
+ */
+export const insist = (condition: string, ...params: (string | number)[]): Stmt =>
+  sql(`INSERT INTO workspace (id, name, time_zone, week_start, created_at) SELECT '', NULL, '', 0, 0 WHERE NOT (${condition})`, ...params);
+export const insisted = (e: unknown) => /NOT NULL constraint failed: workspace\.name/.test(String((e as Error)?.message ?? e));
+const isDuplicate = (e: unknown) => /UNIQUE constraint/i.test(String((e as Error)?.message ?? e));
+
+/**
+ * Puts 1 part of an upload aside until it is finished. Its rows count nowhere
+ * yet. The part's own key lets D1 refuse a repeat, rows and all, so sending a
+ * part twice, or from 2 windows, never doubles it.
+ */
+export async function stagePart(table: Pick<TableDef, 'id' | 'columns' | 'hasHours'>, importId: string, part: number, rows: RowIn[]): Promise<'added' | 'repeated' | 'closed'> {
+  checkRows(table, rows, config.rowsPerPart);
+  try {
+    const [first] = await env.DB.batch([
+      sql(`INSERT INTO import_part (import_id, part) SELECT id, ? FROM data_import WHERE id = ? AND status = 'open'`, part, importId),
+      ...insertRows(table, importId, rows, true),
+      ...hoursFlag(table, rows)
+    ]);
+    return first.meta.changes ? 'added' : 'closed';
+  } catch (e) {
+    if (isDuplicate(e)) return 'repeated';
+    throw e;
+  }
 }
 
-/** Makes staged rows live, all at once. */
-export async function commitImport(
-  workspaceId: string,
-  table: TableDef,
-  imp: { id: string; mode: ImportMode; mapped: string[] }
-) {
-  const staged = (await sql('SELECT COUNT(*) AS n FROM data_row WHERE import_id = ?', imp.id).first<{ n: number }>())!.n;
-  if ((await liveRows(workspaceId, imp.mode === 'replace' ? table.id : undefined)) + staged > config.rowsPerWorkspace && imp.mode !== 'update')
-    throw tooMany();
+/** Moves the days of rows with an exact time into a time zone. */
+export const moveTimes = (tableId: string, span: { a: number; b: number }, zone: string, importId?: string): Stmt[] =>
+  zoneSegments(span.a, span.b, zone).map((s) =>
+    // Literals keep this integer division; bound numbers can arrive as floats.
+    sql(
+      `UPDATE data_row SET day = (at + ${s.offset * 60_000}) / 86400000, hour = ((at + ${s.offset * 60_000}) / 3600000) % 24
+       WHERE table_id = ? AND at >= ? AND at < ?${importId ? ' AND import_id = ?' : ''}`,
+      tableId, s.from, s.to, ...(importId ? [importId] : [])
+    )
+  );
+
+/** What makes an upload's rows live, for 1 transaction. */
+export function finishStatements(table: TableDef, imp: Pick<Import, 'id' | 'mode' | 'mapped'>, added: number): Stmt[] {
   const before: Stmt[] = [];
   if (imp.mode === 'replace')
     before.push(sql('UPDATE data_row SET removed_by = ? WHERE table_id = ? AND removed_by IS NULL AND import_id <> ?', imp.id, table.id, imp.id));
   if (imp.mode === 'update') {
-    const key = table.keyColumn;
-    if (!key || !isSlot(key)) throw new UserError('Choose a key column for this table before updating by key.');
+    const key = table.keyColumn!;
     const keep = table.columns.map((c) => c.id).filter((c) => !imp.mapped.includes(c));
-    const matched = await sql(
-      `SELECT COUNT(*) AS n FROM data_row WHERE table_id = ? AND removed_by IS NULL AND ${key} IN (SELECT ${key} FROM data_row WHERE import_id = ?)`,
-      table.id, imp.id
-    ).first<{ n: number }>();
-    if ((await liveRows(workspaceId)) + staged - matched!.n > config.rowsPerWorkspace) throw tooMany();
     if (keep.length)
       before.push(
         sql(
@@ -144,16 +188,54 @@ export async function commitImport(
       )
     );
   }
-  await env.DB.batch([
+  return [
     ...before,
     sql('UPDATE data_row SET removed_by = NULL WHERE import_id = ? AND removed_by = ?', imp.id, imp.id),
+    // The summaries are computed once, here, from the rows themselves.
     ...summarize(table, imp.id),
+    sql('UPDATE data_table SET draft = 0 WHERE id = ?', table.id),
     sql(
-      `UPDATE data_import SET status = 'done', added = ?, removed = (SELECT COUNT(*) FROM data_row WHERE removed_by = ?)
-       WHERE id = ? AND status = 'open'`,
-      staged, imp.id, imp.id
+      `UPDATE data_import SET status = 'done', plan = NULL, added = ?, removed = (SELECT COUNT(*) FROM data_row WHERE removed_by = ?) WHERE id = ?`,
+      added, imp.id, imp.id
     )
+  ];
+}
+
+/**
+ * Makes an upload's rows live, all at once. Returns false when something else
+ * finished it, removed it, or moved the time zone in the meantime.
+ */
+export async function commitImport(workspaceId: string, table: TableDef, imp: Import, zone: string): Promise<boolean> {
+  const key = table.keyColumn;
+  if (imp.mode === 'update' && (!key || !isSlot(key))) throw new UserError('Choose a key column for this table before updating by key.');
+  const [held, reads] = await Promise.all([
+    liveRows(workspaceId, imp.mode === 'replace' ? table.id : undefined),
+    env.DB.batch<Record<string, number | null>>([
+      sql('SELECT COUNT(*) AS n, MIN(at) AS a, MAX(at) AS b FROM data_row WHERE import_id = ?', imp.id),
+      sql('SELECT COUNT(*) AS n FROM import_part WHERE import_id = ?', imp.id),
+      ...(imp.mode === 'update'
+        ? [sql(`SELECT COUNT(*) AS n FROM data_row WHERE table_id = ? AND removed_by IS NULL AND ${key} IN (SELECT ${key} FROM data_row WHERE import_id = ?)`, table.id, imp.id)]
+        : [])
+    ])
   ]);
+  const [staged, parts, matched] = reads.map((r) => r.results[0]);
+  if (parts.n! < imp.parts) throw new UserError('Some rows have not arrived yet. Finish the upload first.', 409);
+  if (held + staged.n! - (matched?.n ?? 0) > config.rowsPerWorkspace) throw tooMany();
+  const moved = imp.zone !== null && imp.zone !== zone && staged.a !== null && staged.b !== null;
+  try {
+    await env.DB.batch([
+      insist(
+        `EXISTS (SELECT 1 FROM data_import i JOIN workspace w ON w.id = i.workspace_id WHERE i.id = ? AND i.status = 'open' AND w.time_zone = ?)`,
+        imp.id, zone
+      ),
+      ...(moved ? moveTimes(table.id, { a: staged.a!, b: staged.b! }, zone, imp.id) : []),
+      ...finishStatements(table, imp, staged.n!)
+    ]);
+    return true;
+  } catch (e) {
+    if (insisted(e)) return false;
+    throw e;
+  }
 }
 
 /**
@@ -168,7 +250,7 @@ export async function addBatch(
   importId: string,
   by: string
 ): Promise<{ duplicate: boolean }> {
-  checkRows(table, rows);
+  checkRows(table, rows, config.rowsPerRequest);
   const seen = await sql('SELECT 1 AS x FROM data_import WHERE table_id = ? AND batch_id = ?', table.id, batchId).first();
   if (seen) return { duplicate: true };
   if ((await liveRows(workspaceId)) + rows.length > config.rowsPerWorkspace) throw tooMany();
@@ -179,12 +261,12 @@ export async function addBatch(
          VALUES (?, ?, ?, 'add', 'api', '', 'done', ?, 0, 0, '[]', ?, ?, ?)`,
         importId, workspaceId, table.id, rows.length, batchId, by, Date.now()
       ),
-      insertRows(table, importId, rows, false),
+      ...insertRows(table, importId, rows, false),
       ...hoursFlag(table, rows),
       ...summarize(table, importId)
     ]);
   } catch (e) {
-    if (/UNIQUE|constraint/i.test(String((e as Error)?.message ?? e))) return { duplicate: true };
+    if (isDuplicate(e)) return { duplicate: true };
     throw e;
   }
   return { duplicate: false };
@@ -221,14 +303,16 @@ export async function undoImport(table: TableDef, importId: string) {
   ]);
 }
 
-/** Drops what can no longer be undone, and uploads that never finished. */
-export async function purge(workspaceId: string) {
+/** Drops what can no longer be undone, and uploads nobody came back to. */
+export function purge(workspaceId: string): Stmt[] {
   const old = Date.now() - config.undoHours * 3_600_000;
-  const ids = `SELECT id FROM data_import WHERE workspace_id = ? AND created_at < ?`;
-  await env.DB.batch([
-    sql(`DELETE FROM data_row WHERE removed_by IN (${ids})`, workspaceId, old),
-    sql(`DELETE FROM data_import WHERE workspace_id = ? AND created_at < ? AND status = 'open'`, workspaceId, old)
-  ]);
+  const ids = (what: string, only = '') => `(SELECT ${what} FROM data_import WHERE workspace_id = ? AND created_at < ?${only})`;
+  return [
+    sql(`DELETE FROM data_row WHERE removed_by IN ${ids('id')}`, workspaceId, old),
+    sql(`DELETE FROM data_table WHERE workspace_id = ? AND draft = 1 AND id IN ${ids('table_id', " AND status = 'open'")}`, workspaceId, workspaceId, old),
+    sql(`DELETE FROM data_import WHERE workspace_id = ? AND created_at < ? AND status = 'open'`, workspaceId, old),
+    sql('DELETE FROM sample_load WHERE workspace_id = ? AND created_at < ?', workspaceId, old)
+  ];
 }
 
 export const dropTableRows = (tableIds: string): Stmt[] => [

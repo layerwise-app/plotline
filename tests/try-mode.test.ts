@@ -25,8 +25,8 @@ test('a whole session makes no request, and reset brings the sample back', async
   await store.call('note.save', { from: 20700, to: 20700, text: 'Mine' });
   const { id: tableId } = await store.call('table.save', { name: 'Mine', dateName: 'Day', keyColumn: 'c1', columns: [{ id: 'c1', name: 'Id', kind: 'category', scale: 0 }, { id: 'n1', name: 'N', kind: 'number', scale: 0 }] });
   const put = async (mode: 'add' | 'update' | 'replace', n: number) => {
-    const { id } = await store.call('import.start', { tableId, mode, fileName: 'a.csv', mapped: ['c1', 'n1'], skipped: 0 });
-    await store.call('import.rows', { id, rows: [{ day: 20700, hour: null, at: null, c: ['a'], n: [n] }] });
+    const { id } = await store.call('import.start', { tableId, mode, fileName: 'a.csv', mapped: ['c1', 'n1'], skipped: 0, parts: 1, total: 1, fingerprint: '0'.repeat(64) });
+    await store.call('import.rows', { id, part: 0, rows: [{ day: 20700, hour: null, at: null, c: ['a'], n: [n] }] });
     await store.call('import.commit', { id });
     return id;
   };

@@ -31,9 +31,11 @@ export async function table(who: Person, ws: string, name = 'Orders'): Promise<T
 export const row = (day: number, order: string, city: string, amount: number | null, items: number | null = 1): RowIn => ({
   day, hour: null, at: null, c: [order, city], n: [amount, items]
 });
+/** An upload of 1 part that matches no earlier one. */
+export const once = () => ({ parts: 1, total: 1, fingerprint: (++n).toString(16).padStart(64, '0') });
 export async function upload(who: Person, ws: string, tableId: string, rows: RowIn[], mode: 'add' | 'replace' | 'update' = 'add', mapped = ['c1', 'c2', 'n1', 'n2']) {
-  const { id } = await call(who, ws, 'import.start', { tableId, mode, fileName: 'orders.csv', mapped, skipped: 0 });
-  await call(who, ws, 'import.rows', { id, rows });
+  const { id } = await call(who, ws, 'import.start', { tableId, mode, fileName: 'orders.csv', mapped, skipped: 0, ...once() });
+  await call(who, ws, 'import.rows', { id, part: 0, rows });
   await call(who, ws, 'import.commit', { id });
   return id;
 }

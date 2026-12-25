@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { config } from '~/config';
 import { CsvReader } from '~/client/csv';
+import { passing, uploadFile, useAnyUpload, type Sent } from '~/client/uploads';
 import type { Checked, Parsed } from '~/client/csv.worker';
 import { useAction, useCan, useWorkspace } from '~/client/workspace';
 import type { DateOrder, FieldMap } from '~/core/csv';
@@ -33,7 +34,7 @@ function Upload() {
   const { meta } = useWorkspace();
   const can = useCan('editor');
   const reader = useRef<CsvReader | null>(null);
-  const [file, setFile] = useState<{ name: string; parsed: Good } | null>(null);
+  const [file, setFile] = useState<{ file: File; parsed: Good } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [over, setOver] = useState(false);
@@ -47,7 +48,7 @@ function Upload() {
     try {
       reader.current ??= new CsvReader();
       const parsed = await reader.current.parse(f, meta.timeZone);
-      if (parsed.ok) setFile({ name: f.name, parsed });
+      if (parsed.ok) setFile({ file: f, parsed });
       else setError(parsed.message);
     } catch (e) {
       setError((e as Error).message);
@@ -65,17 +66,18 @@ function Upload() {
         onDragLeave={() => setOver(false)}
         onDrop={(e) => (e.preventDefault(), setOver(false), void read(e.dataTransfer.files[0]))}
       >
-        <span className='text-lg font-medium'>{busy ? 'Reading…' : file ? file.name : 'Choose a file, or drop one here'}</span>
+        <span className='text-lg font-medium'>{busy ? 'Reading…' : file ? file.file.name : 'Choose a file, or drop one here'}</span>
         <span className='text-muted-foreground'>{file ? `${count(file.parsed.count, 'row')}. Choose another file to start over.` : `1 date column, up to ${config.categoriesPerTable} categories, and up to ${config.numbersPerTable} numbers. It is read in this browser first.`}</span>
         <input type='file' accept='.csv,.tsv,.txt,text/csv' className='sr-only' aria-label='CSV file' onChange={(e) => (void read(e.target.files?.[0]), (e.target.value = ''))} />
       </label>
       {error && <p role='alert' className='mt-3 text-destructive'>{error}</p>}
-      {file && <Mapping key={file.name + file.parsed.count} reader={reader.current!} name={file.name} parsed={file.parsed} />}
+      {file && <Mapping key={file.file.name + file.parsed.count} reader={reader.current!} file={file.file} parsed={file.parsed} />}
     </div>
   );
 }
 
-function Mapping({ reader, name, parsed }: { reader: CsvReader; name: string; parsed: Good }) {
+function Mapping({ reader, file, parsed }: { reader: CsvReader; file: File; parsed: Good }) {
+  const { name } = file;
   const { meta, store, refresh } = useWorkspace();
   const run = useAction();
   const navigate = useNavigate();
@@ -97,7 +99,13 @@ function Mapping({ reader, name, parsed }: { reader: CsvReader; name: string; pa
   };
   const [fields, setFields] = useState<Field[]>(() => start(target));
   const [checked, setChecked] = useState<Checked | null>(null);
-  const [progress, setProgress] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [before, setBefore] = useState<Sent | null>(null);
+  /** Its rows so far are kept, so pressing the button again carries on. */
+  const [stopped, setStopped] = useState(false);
+  const here = useRef(true);
+  useEffect(() => ((here.current = true), () => void (here.current = false)), []);
+  const progress = useAnyUpload(meta.id, name);
   const [error, setError] = useState('');
 
   // Slots, in the order they appear in the file.
@@ -138,41 +146,39 @@ function Mapping({ reader, name, parsed }: { reader: CsvReader; name: string; pa
   const mapKey = JSON.stringify([plan.map, order, plan.problem]);
   useEffect(() => {
     if (plan.problem) return setChecked(null);
+    setBefore(null);
     let on = true;
     const id = setTimeout(() => void reader.check({ map: plan.map, zone: meta.timeZone, order }).then((c) => on && setChecked(c)), 120);
     return () => ((on = false), clearTimeout(id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapKey, reader, meta.timeZone]);
 
-  const send = async () => {
+  const send = async (again = false) => {
     if (!checked) return;
     setError('');
-    setProgress(0);
-    let importId = '';
-    let made = '';
+    setBefore(null);
+    setBusy(true);
     try {
-      let tableId = table?.id;
-      const dateName = parsed.guesses[plan.map.date].name.slice(0, 60);
-      if (!tableId) {
-        tableId = (await store.call('table.save', { name: tableName, dateName, columns: plan.columns, keyColumn: key || null })).id;
-        made = tableId;
-      } else if (mode === 'update' && !table!.keyColumn) await store.call('table.save', { ...table!, keyColumn: key });
-      importId = (await store.call('import.start', { tableId, mode: table ? mode : 'add', fileName: name.slice(0, 200), mapped: plan.mapped, skipped: checked.bad })).id;
-      for (let i = 0; i < checked.count; i += config.rowsPerRequest) {
-        await store.call('import.rows', { id: importId, rows: await reader.rows(i, config.rowsPerRequest) });
-        setProgress(Math.min(0.95, (i + config.rowsPerRequest) / checked.count));
-      }
-      await store.call('import.commit', { id: importId });
+      const update = table && mode === 'update';
+      const words = `${count(checked.count, 'row')} ${update ? 'updated or added' : 'added'}.`;
+      if (update && !table.keyColumn) await store.call('table.save', { ...table, keyColumn: key });
+      const sent = await uploadFile(store, meta.id, {
+        place: location.pathname, file, reader, plan: { map: plan.map, zone: meta.timeZone, order },
+        begin: {
+          ...(table ? { tableId: table.id } : { table: { name: tableName.trim(), dateName: parsed.guesses[plan.map.date].name.slice(0, 60), columns: plan.columns, keyColumn: key || null } }),
+          mode: table ? mode : 'add', fileName: name.slice(0, 200), mapped: plan.mapped, skipped: checked.bad, again
+        }
+      });
+      if (sent.state === 'before') return setBefore(sent);
       await refresh('data');
-      await navigate({ to: '/dashboard/$ws/tables/$id', params: { ws: meta.id, id: tableId } });
-      const done = importId;
-      toast(`${count(checked.count, 'row')} ${mode === 'update' && table ? 'updated or added' : 'added'}.`, { action: { label: 'Undo', onClick: () => void run('import.undo', { id: done }, { done: 'Upload undone.' }) } });
+      if (here.current) await navigate({ to: '/dashboard/$ws/tables/$id', params: { ws: meta.id, id: sent.tableId } });
+      toast(words, { action: { label: 'Undo', onClick: () => void run('import.undo', { id: sent.id }, { done: 'Upload undone.' }) } });
     } catch (e) {
-      // Leave nothing half done: staged rows and a brand new table go away.
-      if (importId) await store.call('import.cancel', { id: importId }).catch(() => {});
-      if (made) await store.call('table.delete', { id: made }).catch(() => {});
       setError((e as Error).message);
-      setProgress(null);
+      setStopped(store.mode === 'live' && passing(e));
+      await refresh('all').catch(() => {});
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -275,10 +281,16 @@ function Mapping({ reader, name, parsed }: { reader: CsvReader; name: string; pa
             )}
           </div>
         )}
-        {error && <p role='alert' className='mt-3 text-destructive'>{error} Nothing was changed.</p>}
+        {error && <p role='alert' className='mt-3 text-destructive'>{error} {stopped ? 'The rows that arrived are kept. Upload again to carry on.' : 'Nothing was changed.'}</p>}
+        {before && (
+          <div role='alert' className='mt-3 border-l-2 border-foreground pl-3'>
+            <p>These exact rows were already added on {new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: meta.timeZone }).format(before.at)}. Nothing was added now.</p>
+            <Button variant='outline' size='sm' className='mt-2' onClick={() => void send(true)}>Add them a second time</Button>
+          </div>
+        )}
         <div className='mt-6 flex items-center gap-4'>
-          <Button size='lg' disabled={Boolean(plan.problem) || !checked?.count || progress !== null || (!table && !tableName.trim())} onClick={() => void send()}>
-            {progress !== null ? <span className='figures'>Uploading, {Math.round(progress * 100)}%</span> : table && mode === 'replace' ? `Replace with ${count(checked?.count ?? 0, 'row')}` : `Upload ${count(checked?.count ?? 0, 'row')}`}
+          <Button size='lg' disabled={Boolean(plan.problem) || !checked?.count || busy || (!table && !tableName.trim())} onClick={() => void send()}>
+            {busy ? <span className='figures'>Uploading, {Math.round((progress ?? 0) * 100)}%</span> : table && mode === 'replace' ? `Replace with ${count(checked?.count ?? 0, 'row')}` : `Upload ${count(checked?.count ?? 0, 'row')}`}
           </Button>
           <p className='text-sm text-muted-foreground'>You can undo this for {config.undoHours} hours.</p>
         </div>

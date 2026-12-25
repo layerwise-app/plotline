@@ -15,6 +15,7 @@ import { usePanel, PanelHost } from '../panel';
 import { Ruler } from '../ruler';
 import { Mark } from './logo';
 import { Shortcuts } from './shortcuts';
+import { Unfinished } from './unfinished';
 
 const tabs = [
   { to: '/dashboard/$ws', label: 'Overview', exact: true },
@@ -54,7 +55,7 @@ export function Shell({ children, ruler, metricId }: { children: ReactNode; rule
         <nav aria-label='Main' className='flex h-11 border-t px-2 md:hidden'><Tabs path={path} phone /></nav>
       </header>
       <div className={cn('mx-auto max-w-[1520px]', wide && 'lg:grid lg:grid-cols-[minmax(0,1fr)_27.5rem]')}>
-        <main id='content' className='min-w-0 px-4 pt-6 pb-[calc(var(--ruler)+3rem)] sm:px-6' key={meta.id}>{children}</main>
+        <main id='content' className='min-w-0 px-4 pt-6 pb-[calc(var(--ruler)+3rem)] sm:px-6' key={meta.id}><Unfinished />{children}</main>
         <PanelHost />
       </div>
       {ruler && <Ruler metricId={metricId} />}

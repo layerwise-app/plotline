@@ -24,26 +24,33 @@ export function resetWorld() {
   files.clear();
 }
 
+/** Makes database calls take time, so calls from 2 windows mix. */
+export const pace: { wait: (() => Promise<unknown>) | null } = { wait: null };
+
 class Statement {
   constructor(readonly text: string, readonly params: SQLInputValue[] = []) {}
   bind(...params: unknown[]) {
     if (params.length > 100) throw new Error('D1 allows 100 bound parameters.');
+    if (params.some((p) => typeof p === 'string' && Buffer.byteLength(p) > 2_000_000)) throw new Error('D1 allows 2 MB in 1 parameter.');
     return new Statement(this.text, params.map((p) => (typeof p === 'boolean' ? Number(p) : (p as SQLInputValue))));
   }
   exec() {
+    if (Buffer.byteLength(this.text) > 100_000) throw new Error('D1 allows 100 KB in 1 statement.');
     const s = sqlite.prepare(this.text);
     const reads = /^\s*(select|with)/i.test(this.text) || /returning/i.test(this.text);
     if (reads) return { results: s.all(...this.params).map((r) => ({ ...r })), success: true, meta: { changes: 0 } };
     const r = s.run(...this.params);
     return { results: [], success: true, meta: { changes: Number(r.changes) } };
   }
-  async all() { return this.exec(); }
-  async run() { return this.exec(); }
+  async all() { await pace.wait?.(); return this.exec(); }
+  async run() { await pace.wait?.(); return this.exec(); }
   async first(column?: string) {
+    await pace.wait?.();
     const r = this.exec().results[0] as Record<string, unknown> | undefined;
     return r ? (column ? r[column] : r) : null;
   }
   async raw() {
+    await pace.wait?.();
     const s = sqlite.prepare(this.text);
     s.setReturnArrays(true);
     return s.all(...this.params);
@@ -52,6 +59,7 @@ class Statement {
 const DB = {
   prepare: (text: string) => new Statement(text),
   async batch(list: Statement[]) {
+    await pace.wait?.();
     sqlite.exec('BEGIN');
     try {
       const out = list.map((s) => s.exec());

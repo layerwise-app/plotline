@@ -34,6 +34,24 @@ export const rowIn = z.object({
   c: z.array(z.string().max(config.categoryLength)),
   n: z.array(z.number().int().nullable())
 });
+export const importInput = z
+  .object({
+    /** An existing table, or a new one that appears once its rows are in. */
+    tableId: id.optional(),
+    table: tableInput.omit({ id: true }).optional(),
+    mode: z.enum(['add', 'replace', 'update']),
+    fileName: z.string().max(200),
+    mapped: z.array(z.string().max(3)).max(24),
+    skipped: z.number().int().min(0),
+    parts: z.number().int().min(1).max(1000),
+    total: z.number().int().min(1),
+    fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+    zone: z.string().max(60).refine(isTimeZone).optional(),
+    plan: z.string().max(20_000).default('{}'),
+    /** Adds rows that were already added once. */
+    again: z.boolean().default(false)
+  })
+  .refine((i) => Boolean(i.tableId) !== Boolean(i.table) && (i.tableId || i.mode === 'add'), 'Choose a table.');
 export const metricInput = z.object({
   id: id.optional(),
   name: name(60),

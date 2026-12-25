@@ -4,7 +4,7 @@ import type { Part, Query, TableDef } from '~/core/types';
 import { generateSample, sampleTables } from '~/sample/generate';
 import { tableIn } from '~/server/access';
 import { runQueries } from '~/server/data';
-import { call, random, row, table, upload, workspace } from './helpers';
+import { call, once, random, row, table, upload, workspace } from './helpers';
 import { raw, resetWorld } from './workers';
 
 beforeEach(resetWorld);
@@ -76,8 +76,8 @@ test('staged rows count nowhere until the upload is finished', async () => {
   const { owner, ws } = await workspace();
   const t = await table(owner, ws);
   await upload(owner, ws, t.id, [row(20000, 'a', 'Orra', 100)]);
-  const { id } = await call(owner, ws, 'import.start', { tableId: t.id, mode: 'replace', fileName: '', mapped: [], skipped: 0 });
-  await call(owner, ws, 'import.rows', { id, rows: [row(20001, 'b', 'Hest', 900)] });
+  const { id } = await call(owner, ws, 'import.start', { tableId: t.id, mode: 'replace', fileName: '', mapped: [], skipped: 0, ...once() });
+  await call(owner, ws, 'import.rows', { id, part: 0, rows: [row(20001, 'b', 'Hest', 900)] });
   expect((await tableIn(ws, t.id)).lastDay).toBe(20000);
   expectMatch(t);
   await call(owner, ws, 'import.cancel', { id });

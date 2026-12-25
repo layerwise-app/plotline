@@ -1,4 +1,5 @@
 import { convertRows, guessColumns, guessDateOrder, parseCsv, type DateOrder, type FieldMap, type Guess, type RowError } from '~/core/csv';
+import { cutRows } from '~/core/parts';
 import type { RowIn } from '~/core/types';
 
 /** Reads files off the main thread, so a large one never freezes the page. */
@@ -7,13 +8,17 @@ export type Checked = { count: number; bad: number; errors: RowError[] };
 export type Ask =
   | { type: 'parse'; file: File; zone: string }
   | { type: 'check'; map: FieldMap; zone: string; order: DateOrder }
-  | { type: 'rows'; from: number; size: number };
+  | { type: 'cut' }
+  | { type: 'part'; part: number };
+/** The checked rows, cut into parts, and a hash that changes with any of them. */
+export type Cut = { parts: number; total: number; hash: string };
 
 let records: string[][] = [];
 let lines: number[] = [];
 let rows: RowIn[] = [];
+let ends: number[] = [];
 
-async function run(m: Ask): Promise<Parsed | Checked | RowIn[]> {
+async function run(m: Ask): Promise<Parsed | Checked | Cut | RowIn[]> {
   if (m.type === 'parse') {
     const p = parseCsv(await m.file.text());
     ({ records, lines } = p);
@@ -29,7 +34,12 @@ async function run(m: Ask): Promise<Parsed | Checked | RowIn[]> {
     rows = out.rows.sort((a, b) => a.day - b.day);
     return { count: rows.length, bad: out.bad, errors: out.errors };
   }
-  return rows.slice(m.from, m.from + m.size);
+  if (m.type === 'cut') {
+    const cut = await cutRows(rows);
+    ends = cut.ends;
+    return { parts: ends.length, total: rows.length, hash: cut.hash };
+  }
+  return rows.slice(ends[m.part - 1] ?? 0, ends[m.part]);
 }
 self.onmessage = async (e: MessageEvent<{ id: number; ask: Ask }>) => {
   try {

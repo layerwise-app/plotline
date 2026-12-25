@@ -91,7 +91,7 @@ async function sharedMeta(s: Share): Promise<SharedMeta> {
   const metrics = all.metrics.filter((m) => used.has(m.id));
   const tableIds = new Set(metrics.flatMap((m) => (m.def.kind === 'base' ? [m.def.tableId] : [])));
   return {
-    meta: { ...all, id: 'shared', notes: all.notes.map((n) => ({ ...n, author: '' })), metrics, tables: all.tables.filter((x) => tableIds.has(x.id)), dashboards: [dashboard] },
+    meta: { ...all, id: 'shared', notes: all.notes.map((n) => ({ ...n, author: '' })), metrics, tables: all.tables.filter((x) => tableIds.has(x.id)), dashboards: [dashboard], unfinished: [] },
     dashboard,
     allowed: s.allowed,
     fixed: s.fixed

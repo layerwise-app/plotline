@@ -2,7 +2,11 @@
 export const config = {
   tablesPerWorkspace: 10,
   rowsPerWorkspace: 200_000,
+  /** Rows in 1 request to the rows address. */
   rowsPerRequest: 5_000,
+  /** Uploads and the sample travel in parts of this size, a few at a time. */
+  rowsPerPart: 10_000,
+  partsAtOnce: 4,
   requestsPerMinutePerKey: 60,
   categoriesPerTable: 12,
   numbersPerTable: 12,

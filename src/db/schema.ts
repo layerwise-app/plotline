@@ -146,6 +146,8 @@ export const dataTable = sqliteTable(
     keyColumn: text('key_column'),
     partialDay: integer('partial_day'),
     hasHours: integer('has_hours', { mode: 'boolean' }).notNull().default(false),
+    /** Made for an upload that isn't finished. Nobody sees it until then. */
+    draft: integer('draft', { mode: 'boolean' }).notNull().default(false),
     createdAt: createdAt()
   },
   (t) => [index('data_table_workspace_idx').on(t.workspaceId)]
@@ -257,6 +259,15 @@ export const dataImport = sqliteTable(
     /** Slots the upload filled in; "update" keeps the others. */
     mapped: text('mapped', { mode: 'json' }).$type<string[]>().notNull(),
     batchId: text('batch_id'),
+    /** How many parts and rows an upload sends. */
+    parts: integer('parts').notNull().default(0),
+    total: integer('total').notNull().default(0),
+    /** A hash of its rows and settings: the same upload is found, not repeated. */
+    fingerprint: text('fingerprint'),
+    /** The time zone its days were worked out in. */
+    zone: text('zone'),
+    /** How the browser read the file, so the same file can finish it later. */
+    plan: text('plan'),
     createdBy: text('created_by').notNull(),
     createdAt: createdAt()
   },
@@ -265,6 +276,29 @@ export const dataImport = sqliteTable(
     uniqueIndex('data_import_batch_idx').on(t.tableId, t.batchId)
   ]
 );
+
+/** The parts of an upload that have arrived. Its key makes each count once. */
+export const importPart = sqliteTable(
+  'import_part',
+  {
+    importId: text('import_id')
+      .notNull()
+      .references(() => dataImport.id, { onDelete: 'cascade' }),
+    part: integer('part').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.importId, t.part] })]
+);
+
+/** Here only while the sample loads. A workspace can load it once at a time. */
+export const sampleLoad = sqliteTable('sample_load', {
+  workspaceId: text('workspace_id')
+    .primaryKey()
+    .references(() => workspace.id, { onDelete: 'cascade' }),
+  id: text('id').notNull(),
+  /** Changes with the sample, so 2 versions never mix. */
+  version: text('version').notNull(),
+  createdAt: createdAt()
+});
 
 export const metric = sqliteTable(
   'metric',

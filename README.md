@@ -38,7 +38,7 @@ The sample is Skerry Line, a fictional ferry company with 5 routes, 4 boats, and
 The change shows on the landing page, in try mode, and in "Load the sample data". Two places keep an older copy:
 
 - **A browser that already opened try mode.** Choose **Reset** there to load the new sample. On a phone, it is in the workspace menu.
-- **A workspace that already loaded the sample.** Delete its 3 tables, then load the sample again.
+- **A workspace that already loaded the sample.** Delete its 3 tables, then load the sample again. A load that stopped partway starts over with the new sample.
 
 The sample's metrics, dashboards, and notes are in `src/sample/workspace.ts`. `public/og-image.jpg`, the picture in link previews, is a screenshot, so replace it by hand.
 
@@ -65,6 +65,13 @@ A batch counts once, so it is safe to send the same one again. The key is shown 
 
 Uploads and replacements can be undone for 24 hours.
 
+**If an upload stops.** Large files and the sample travel in parts, 4 at a time. Nothing shows until every part is in, and then all of it appears at once. If the page closes or the connection drops, the workspace offers to finish or discard the upload:
+
+- Finishing sends only the missing parts. Each part counts once, even from 2 windows.
+- This browser keeps the file until the upload is finished. In another browser, choose the same file again.
+- Adding the same rows to a table a second time asks first.
+- An upload nobody finishes is cleared after 24 hours, the next time someone adds data.
+
 ## Limits
 
 Change these in `src/config.ts`.
@@ -73,7 +80,9 @@ Change these in `src/config.ts`.
 | --- | --- |
 | Tables in a workspace | 10 |
 | Rows in a workspace | 200,000 |
-| Rows in 1 request | 5,000 |
+| Rows in 1 API request | 5,000 |
+| Rows in 1 part of an upload | 10,000 |
+| Parts sent at once | 4 |
 | Requests per minute for each key | 60 |
 | Emails per day for each workspace, invitations included | 50 |
 | Addresses for 1 emailed dashboard | 10 |
@@ -107,7 +116,7 @@ The server checks the role on every action, in `src/server/ops.ts`. A share link
 | Path | What is there |
 | --- | --- |
 | `src/core/` | Dates, metrics, explanations, CSV, and unusual days, with no browser or server code |
-| `src/server/` | Every server action, its role, and the data engine |
+| `src/server/` | Every server action, its role, and the data engine. Uploads that can stop and continue are in `imports.ts` and `sample.ts` |
 | `src/client/` | The live workspace, try mode, and the shared time ruler |
 | `src/components/chart/` | The charts |
 | `src/sample/` | Skerry Line |

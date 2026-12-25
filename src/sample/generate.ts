@@ -88,6 +88,12 @@ export const sampleTables = {
   }
 };
 export type SampleKey = keyof typeof sampleTables;
+/** Changes when the sample changes, so 2 versions never mix. */
+export const sampleVersion = (rows: Record<SampleKey, RowIn[]>) => {
+  let h = 7;
+  for (const list of Object.values(rows)) for (const r of list) for (const v of r.n) h = (Math.imul(h, 31) + (v ?? -1)) | 0;
+  return `1-${h}`;
+};
 
 export function generateSample(): Record<SampleKey, RowIn[]> {
   const out: Record<SampleKey, RowIn[]> = { bookings: [], sailings: [], visits: [] };

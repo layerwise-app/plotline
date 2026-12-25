@@ -3,6 +3,7 @@ import { db } from '~/db';
 import * as t from '~/db/schema';
 import { roleRank, type Dashboard, type Metric, type Note, type Role, type TableDef, type WorkspaceMeta } from '~/core/types';
 import { UserError } from './errors';
+import { unfinishedOf } from './imports';
 import { newId } from './secrets';
 
 export type Person = { id: string; name: string; email: string };
@@ -53,7 +54,8 @@ export const workspaceNameFor = (user: { name: string }) => {
   return first ? `${first}’s workspace` : 'My workspace';
 };
 
-export async function tablesOf(ws: string): Promise<TableDef[]> {
+/** Tables of unfinished uploads are left out unless asked for. */
+export async function tablesOf(ws: string, drafts = false): Promise<TableDef[]> {
   const rows = await db
     .select({
       id: t.dataTable.id,
@@ -69,7 +71,7 @@ export async function tablesOf(ws: string): Promise<TableDef[]> {
     })
     .from(t.dataTable)
     .leftJoin(t.daily, and(eq(t.daily.tableId, t.dataTable.id), eq(t.daily.slot, '')))
-    .where(eq(t.dataTable.workspaceId, ws))
+    .where(and(eq(t.dataTable.workspaceId, ws), drafts ? undefined : eq(t.dataTable.draft, false)))
     .groupBy(t.dataTable.id)
     .orderBy(t.dataTable.createdAt);
   return rows;
@@ -109,9 +111,10 @@ export const notesOf = (ws: string): Promise<Note[]> =>
     .orderBy(t.note.fromDay);
 
 export async function metaOf(ws: string, role: Role): Promise<WorkspaceMeta> {
-  const [[w], tables, metrics, dashboards, notes] = await Promise.all([
+  const [[w], tables, metrics, dashboards, notes, unfinished] = await Promise.all([
     db.select().from(t.workspace).where(eq(t.workspace.id, ws)),
-    tablesOf(ws), metricsOf(ws), dashboardsOf(ws), notesOf(ws)
+    tablesOf(ws), metricsOf(ws), dashboardsOf(ws), notesOf(ws),
+    roleRank[role] >= roleRank.editor ? unfinishedOf(ws) : []
   ]);
-  return { id: w.id, name: w.name, timeZone: w.timeZone, weekStart: w.weekStart, role, tables, metrics, dashboards, notes };
+  return { id: w.id, name: w.name, timeZone: w.timeZone, weekStart: w.weekStart, role, tables, metrics, dashboards, notes, unfinished };
 }

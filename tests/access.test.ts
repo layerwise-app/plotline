@@ -4,7 +4,7 @@ import { roleRank, type Chart } from '~/core/types';
 import { workspacesOf } from '~/server/access';
 import { ops, type OpName } from '~/server/ops';
 import { acceptInvitation, loadShare, pictureResponse, previewInvitation, queryShare, receiveRows, unlockShare } from '~/server/public';
-import { call, join, person, row, table, upload, workspace } from './helpers';
+import { call, join, once, person, row, table, upload, workspace } from './helpers';
 import { mail, raw, resetWorld } from './workers';
 
 beforeEach(resetWorld);
@@ -32,7 +32,8 @@ const inputs = (w: World): Record<OpName, unknown> => ({
   'members.list': {}, 'member.role': { id: w.owner.id, role: 'viewer' }, 'member.remove': { id: w.owner.id },
   'invite.send': { email: 'x@example.com', role: 'viewer' }, 'invite.revoke': { id: 'x' },
   'table.save': { ...w.t, name: 'Renamed' }, 'table.delete': { id: w.t.id },
-  'import.start': { tableId: w.t.id, mode: 'add', fileName: '', mapped: [], skipped: 0 }, 'import.rows': { id: w.importId, rows: [] },
+  'import.start': { tableId: w.t.id, mode: 'add', fileName: '', mapped: [], skipped: 0, ...once() }, 'import.rows': { id: w.importId, part: 0, rows: [] },
+  'import.resume': { id: w.importId }, 'sample.start': {}, 'sample.part': { part: 0 }, 'sample.finish': {}, 'sample.remove': {},
   'import.commit': { id: w.importId }, 'import.cancel': { id: w.importId }, 'import.undo': { id: w.importId }, 'imports.list': {},
   'rows.list': { tableId: w.t.id, range: null, filters: [], search: '', page: 0 }, 'rows.delete': { tableId: w.t.id, ids: [1] },
   query: { queries: [{ q: 'daily', part: { tableId: w.t.id, agg: 'sum', column: 'n1', filters: [], split: null } }] },
@@ -45,7 +46,7 @@ const inputs = (w: World): Record<OpName, unknown> => ({
 });
 const names = Object.keys(ops) as OpName[];
 const everything = () =>
-  JSON.stringify(['workspace', 'member', 'data_table', 'data_row', 'daily', 'data_import', 'metric', 'dashboard', 'chart', 'note', 'api_key', 'share', 'invitation'].map((t) => raw().prepare(`SELECT * FROM ${t}`).all()));
+  JSON.stringify(['workspace', 'member', 'data_table', 'data_row', 'daily', 'data_import', 'import_part', 'sample_load', 'metric', 'dashboard', 'chart', 'note', 'api_key', 'share', 'invitation'].map((t) => raw().prepare(`SELECT * FROM ${t}`).all()));
 
 describe('every action', () => {
   test.each(names)('%s is closed to people outside the workspace', async (name) => {
@@ -74,7 +75,7 @@ describe('every action', () => {
   });
 
   // An owner of one workspace names records of another one.
-  test.each(names.filter((n) => !['workspace.get', 'workspace.update', 'workspace.delete', 'workspace.leave', 'members.list', 'imports.list', 'keys.list', 'key.create', 'invite.send'].includes(n)))(
+  test.each(names.filter((n) => !['workspace.get', 'workspace.update', 'workspace.delete', 'workspace.leave', 'members.list', 'imports.list', 'keys.list', 'key.create', 'invite.send', 'sample.start', 'sample.part', 'sample.finish', 'sample.remove'].includes(n)))(
     '%s can’t reach another workspace’s records by ID',
     async (name) => {
       const victim = await furnished('Ada');

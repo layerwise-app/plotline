@@ -1,17 +1,18 @@
 import { env } from 'cloudflare:workers';
-import { and, count, desc, eq, gt, isNull, max, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNull, max, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '~/config';
-import { showDay, zoneSegments } from '~/core/dates';
-import { basesOf } from '~/core/metrics';
+import { showDay } from '~/core/dates';
 import type { Chart, ImportRecord, Metric, Role, TableDef } from '~/core/types';
 import { db } from '~/db';
 import * as t from '~/db/schema';
 import { dashboardsOf, metaOf, metricsOf, requireRole, tableIn, tablesOf, type Ctx, type Person } from './access';
 import * as data from './data';
 import { UserError } from './errors';
+import { dropTables, startImport, touch } from './imports';
 import * as input from './input';
 import { dashboardMail, invitationMail, sendMail } from './mail';
+import { addSamplePart, finishSample, removeSample, startSample } from './sample';
 import { hashPassword, newId, randomToken, sha256 } from './secrets';
 
 /**
@@ -35,11 +36,18 @@ async function importIn(ctx: Ctx, id: string) {
   if (!imp) throw gone('import');
   return imp;
 }
+/** A CSV upload. The sample's parts have their own actions. */
+async function uploadIn(ctx: Ctx, id: string) {
+  const imp = await importIn(ctx, id);
+  if (imp.source !== 'csv') throw gone('upload');
+  return imp;
+}
 async function dashboardIn(ctx: Ctx, id: string) {
   const [d] = await db.select().from(t.dashboard).where(inWs(t.dashboard, ctx, id));
   if (!d) throw gone('dashboard');
   return d;
 }
+const zoneOf = async (ws: string) => (await db.select({ z: t.workspace.timeZone }).from(t.workspace).where(eq(t.workspace.id, ws)))[0].z;
 const owners = (ws: string) =>
   sql`(select count(*) from ${t.member} where ${t.member.workspaceId} = ${ws} and ${t.member.role} = 'owner')`;
 
@@ -68,13 +76,7 @@ export const ops = {
         .first<{ a: number | null; b: number | null }>();
       if (span?.a == null || span.b == null) continue;
       await env.DB.batch([
-        ...zoneSegments(span.a, span.b, i.timeZone).map((s) =>
-          // Literals keep this integer division; bound numbers can arrive as floats.
-          env.DB.prepare(
-            `UPDATE data_row SET day = (at + ${s.offset * 60_000}) / 86400000, hour = ((at + ${s.offset * 60_000}) / 3600000) % 24
-             WHERE table_id = ? AND at >= ? AND at < ?`
-          ).bind(table.id, s.from, s.to)
-        ),
+        ...data.moveTimes(table.id, { a: span.a, b: span.b }, i.timeZone),
         ...data.resummarize(table)
       ]);
     }
@@ -88,7 +90,7 @@ export const ops = {
     const own = (name: string) => env.DB.prepare(`DELETE FROM ${name} WHERE workspace_id = ?`).bind(ctx.ws);
     await env.DB.batch([
       ...data.dropTableRows(JSON.stringify(tables.map((x) => x.id))),
-      ...['share', 'chart', 'dashboard', 'metric', 'note', 'api_key', 'data_import', 'data_table', 'invitation', 'email_log', 'picture', 'member'].map(own),
+      ...['share', 'chart', 'dashboard', 'metric', 'note', 'api_key', 'data_import', 'data_table', 'sample_load', 'invitation', 'email_log', 'picture', 'member'].map(own),
       env.DB.prepare('DELETE FROM workspace WHERE id = ?').bind(ctx.ws)
     ]);
     if (pictures.length)
@@ -201,58 +203,56 @@ export const ops = {
 
   'table.delete': op('editor', byId, async (ctx, i) => {
     const table = await tableIn(ctx.ws, i.id);
-    const metrics = await metricsOf(ctx.ws);
-    const tables = [table];
     // Metrics that read this table go with it, and so do charts left empty.
-    const lost = new Set(metrics.filter((m) => basesOf({ tables, metrics }, m).some((b) => b.tableId === i.id)).map((m) => m.id));
-    const charts = (await dashboardsOf(ctx.ws)).flatMap((d) => d.charts);
+    await env.DB.batch(await dropTables(ctx.ws, [table.id]));
+  }),
+
+  'import.start': op('editor', input.importInput, async (ctx, i) => {
+    if (i.table) checkColumns(i.table.columns, i.table.keyColumn);
+    return startImport(ctx, i, zoneOf(ctx.ws));
+  }),
+  /** Where an upload stopped, and how its file was read. */
+  'import.resume': op('editor', byId, async (ctx, i) => {
+    const imp = await uploadIn(ctx, i.id);
+    const have = await db.select({ part: t.importPart.part }).from(t.importPart).where(eq(t.importPart.importId, imp.id));
+    if (imp.status === 'open') await touch(imp.id).run();
+    return { state: imp.status, tableId: imp.tableId, parts: imp.parts, have: have.map((x) => x.part), fingerprint: imp.fingerprint, plan: imp.plan, total: imp.total };
+  }),
+  'import.rows': op('editor', z.object({ id: input.id, part: z.number().int().min(0).max(10_000), rows: z.array(input.rowIn).max(config.rowsPerPart) }), async (ctx, i) => {
+    const [imp, tables] = await Promise.all([uploadIn(ctx, i.id), tablesOf(ctx.ws, true)]);
+    const table = tables.find((x) => x.id === imp.tableId);
+    if (!table) throw gone('table');
+    if (i.part >= imp.parts) throw new UserError('This upload has no such part.');
+    if (imp.status === 'open' && (await data.stagePart(table, imp.id, i.part, i.rows)) !== 'closed') return { state: 'open' as const };
+    // Another window finished it first. Its rows are in, once.
+    if ((await uploadIn(ctx, i.id)).status === 'done') return { state: 'done' as const };
+    throw new UserError('This upload was undone.', 409);
+  }),
+  'import.commit': op('editor', byId, async (ctx, i) => {
+    const [imp, tables, zone] = await Promise.all([uploadIn(ctx, i.id), tablesOf(ctx.ws, true), zoneOf(ctx.ws)]);
+    if (imp.status === 'done') return;
+    const table = tables.find((x) => x.id === imp.tableId);
+    if (!table) throw gone('table');
+    if (imp.status === 'undone') throw new UserError('This upload was undone.', 409);
+    if (await data.commitImport(ctx.ws, table, imp, zone)) return;
+    if ((await uploadIn(ctx, i.id)).status !== 'done') throw new UserError('Something changed while the upload was finishing. Try again.', 409);
+  }),
+  'import.cancel': op('editor', byId, async (ctx, i) => {
+    const imp = await uploadIn(ctx, i.id);
+    if (imp.status !== 'open') return;
+    const open = `(SELECT id FROM data_import WHERE id = ? AND status = 'open')`;
     await env.DB.batch([
-      ...data.dropTableRows(JSON.stringify([i.id])),
-      env.DB.prepare('DELETE FROM data_table WHERE id = ? AND workspace_id = ?').bind(i.id, ctx.ws),
-      env.DB.prepare('DELETE FROM metric WHERE workspace_id = ? AND id IN (SELECT value FROM json_each(?))').bind(ctx.ws, JSON.stringify([...lost])),
-      env.DB.prepare('DELETE FROM chart WHERE workspace_id = ? AND id IN (SELECT value FROM json_each(?))').bind(
-        ctx.ws, JSON.stringify(charts.filter((c) => c.metricIds.some((m) => lost.has(m))).map((c) => c.id))
-      )
+      env.DB.prepare(`DELETE FROM data_row WHERE import_id IN ${open}`).bind(imp.id),
+      env.DB.prepare(`DELETE FROM data_table WHERE draft = 1 AND id = (SELECT table_id FROM data_import WHERE id = ? AND status = 'open')`).bind(imp.id),
+      env.DB.prepare(`DELETE FROM data_import WHERE id = ? AND status = 'open'`).bind(imp.id)
     ]);
   }),
 
-  'import.start': op(
-    'editor',
-    z.object({
-      tableId: input.id,
-      mode: z.enum(['add', 'replace', 'update']),
-      source: z.enum(['csv', 'sample']).default('csv'),
-      fileName: z.string().max(200),
-      mapped: z.array(z.string().max(3)).max(24),
-      skipped: z.number().int().min(0)
-    }),
-    async (ctx, i) => {
-      const table = await tableIn(ctx.ws, i.tableId);
-      if (i.mode === 'update' && !table.keyColumn) throw new UserError('Choose a key column for this table before updating by key.');
-      await data.purge(ctx.ws);
-      const id = newId();
-      await db.insert(t.dataImport).values({ ...i, id, workspaceId: ctx.ws, status: 'open', createdBy: ctx.user.name });
-      return { id };
-    }
-  ),
-  'import.rows': op('editor', z.object({ id: input.id, rows: z.array(input.rowIn).max(config.rowsPerRequest) }), async (ctx, i) => {
-    const imp = await importIn(ctx, i.id);
-    if (imp.status !== 'open') throw new UserError('This upload is already finished.');
-    await data.stageRows(await tableIn(ctx.ws, imp.tableId), imp.id, i.rows);
-  }),
-  'import.commit': op('editor', byId, async (ctx, i) => {
-    const imp = await importIn(ctx, i.id);
-    if (imp.status !== 'open') throw new UserError('This upload is already finished.');
-    await data.commitImport(ctx.ws, await tableIn(ctx.ws, imp.tableId), imp);
-  }),
-  'import.cancel': op('editor', byId, async (ctx, i) => {
-    const imp = await importIn(ctx, i.id);
-    if (imp.status !== 'open') return;
-    await env.DB.batch([
-      env.DB.prepare('DELETE FROM data_row WHERE import_id = ? AND removed_by = ?').bind(imp.id, imp.id),
-      env.DB.prepare('DELETE FROM data_import WHERE id = ?').bind(imp.id)
-    ]);
-  }),
+  'sample.start': op('editor', none, (ctx) => startSample(ctx)),
+  'sample.part': op('editor', z.object({ part: z.number().int().min(0).max(1000) }), (ctx, i) => addSamplePart(ctx, i.part)),
+  'sample.finish': op('editor', none, (ctx) => finishSample(ctx)),
+  'sample.remove': op('editor', none, (ctx) => removeSample(ctx)),
+
   'import.undo': op('editor', byId, async (ctx, i) => {
     const imp = await importIn(ctx, i.id);
     if (imp.status !== 'done') throw new UserError('This import is already undone.');
@@ -269,7 +269,7 @@ export const ops = {
       })
       .from(t.dataImport)
       .innerJoin(t.dataTable, eq(t.dataTable.id, t.dataImport.tableId))
-      .where(eq(t.dataImport.workspaceId, ctx.ws))
+      .where(and(eq(t.dataImport.workspaceId, ctx.ws), ne(t.dataImport.status, 'open')))
       .orderBy(desc(t.dataImport.createdAt))
       .limit(100);
     return list;

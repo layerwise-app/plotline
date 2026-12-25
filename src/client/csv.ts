@@ -1,5 +1,5 @@
 import type { RowIn } from '~/core/types';
-import type { Ask, Checked, Parsed } from './csv.worker';
+import type { Ask, Checked, Cut, Parsed } from './csv.worker';
 
 /** Talks to the CSV worker, one question at a time. */
 export class CsvReader {
@@ -27,6 +27,20 @@ export class CsvReader {
   }
   parse = (file: File, zone: string) => this.ask<Parsed>({ type: 'parse', file, zone });
   check = (o: Omit<Extract<Ask, { type: 'check' }>, 'type'>) => this.ask<Checked>({ type: 'check', ...o });
-  rows = (from: number, size: number) => this.ask<RowIn[]>({ type: 'rows', from, size });
-  close = () => this.worker.terminate();
+  cut = () => this.ask<Cut>({ type: 'cut' });
+  part = (part: number) => this.ask<RowIn[]>({ type: 'part', part });
+
+  private held = 0;
+  private closing = false;
+  /** An upload keeps its reader until it ends, even when the page moves on. */
+  hold() {
+    this.held++;
+    return () => {
+      if (!--this.held && this.closing) this.worker.terminate();
+    };
+  }
+  close = () => {
+    this.closing = true;
+    if (!this.held) this.worker.terminate();
+  };
 }

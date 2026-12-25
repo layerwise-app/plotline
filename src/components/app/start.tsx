@@ -1,7 +1,7 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { loadSample } from '~/client/sample';
+import { loadSample, useSampleJob } from '~/client/uploads';
 import { useCan, useWorkspace } from '~/client/workspace';
 import { company } from '~/sample/skerry-line';
 import { Button } from '~/components/ui/button';
@@ -12,7 +12,9 @@ export function FirstSteps() {
   const navigate = useNavigate();
   const editor = useCan('editor');
   const owner = useCan('owner');
-  const [progress, setProgress] = useState<number | null>(null);
+  const job = useSampleJob(meta.id);
+  const [busy, setBusy] = useState(false);
+  const stopped = meta.unfinished.some((u) => u.kind === 'sample');
   const hasRows = meta.tables.some((t) => t.rows > 0);
   const steps = [
     { done: meta.timeZone !== 'UTC', title: 'Check the time zone', text: `Days and weeks follow it. It is set to ${meta.timeZone.replaceAll('_', ' ')} now.`, to: '/dashboard/$ws/settings' as const, label: 'Open settings', can: owner },
@@ -38,23 +40,25 @@ export function FirstSteps() {
           </li>
         ))}
       </ol>
-      {!hasRows && store.mode === 'live' && (
+      {!hasRows && (busy || !stopped) && store.mode === 'live' && (
         <div className='mt-10'>
           <h2 className='text-lg font-semibold'>Or look around first</h2>
           <p className='mt-1 max-w-xl text-muted-foreground'>Load {company.name}, a fictional ferry company with 18 months of bookings, sailings, and site visits. You can delete its 3 tables later.</p>
-          <Button variant='outline' className='mt-4' disabled={progress !== null} onClick={async () => {
-            setProgress(0);
+          <Button variant='outline' className='mt-4' disabled={busy} onClick={async () => {
+            setBusy(true);
             try {
-              await loadSample(store, meta, setProgress);
+              await loadSample(store, meta.id, location.pathname);
               await refresh('data');
               await navigate({ to: '/dashboard/$ws', params: { ws: meta.id }, search: { vs: 'year' } });
             } catch (e) {
               toast.error((e as Error).message);
+              // What arrived is kept, and the page offers to finish it.
+              await refresh('all').catch(() => {});
             } finally {
-              setProgress(null);
+              setBusy(false);
             }
           }}>
-            {progress === null ? 'Load the sample data' : <span className='figures'>Loading, {Math.round(progress * 100)}%</span>}
+            {busy ? <span className='figures'>Loading, {Math.round((job?.progress ?? 0) * 100)}%</span> : 'Load the sample data'}
           </Button>
         </div>
       )}

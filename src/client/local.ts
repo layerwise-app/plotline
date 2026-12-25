@@ -2,7 +2,7 @@ import { config } from '~/config';
 import { dayInZone } from '~/core/dates';
 import { basesOf } from '~/core/metrics';
 import type { Dashboard, ImportRecord, Metric, Note, Query, RowIn, TableDef, WorkspaceMeta } from '~/core/types';
-import { generateSample, sampleTables, type SampleKey } from '~/sample/generate';
+import { generateSample, sampleTables, sampleVersion, type SampleKey } from '~/sample/generate';
 import { company } from '~/sample/skerry-line';
 import { chartFrom, sampleDashboards, sampleMetrics, sampleNotes, samplePartialDay } from '~/sample/workspace';
 import type { OpInput, OpName, OpOutput } from '~/server/ops';
@@ -95,13 +95,6 @@ export function browserShelf(): Shelf {
 
 const you = 'You';
 const makeId = () => Math.random().toString(36).slice(2, 12).padEnd(10, '0');
-/** Changes when the sample changes, so old copies in browsers are replaced. */
-const version = (rows: Record<SampleKey, RowIn[]>) => {
-  let h = 7;
-  for (const list of Object.values(rows)) for (const r of list) for (const v of r.n) h = (Math.imul(h, 31) + (v ?? -1)) | 0;
-  return `1-${h}`;
-};
-
 export function freshWorkspace(rows = generateSample()): Saved {
   const at = Date.now();
   const data: Saved['data'] = {};
@@ -121,7 +114,7 @@ export function freshWorkspace(rows = generateSample()): Saved {
   return {
     data,
     doc: {
-      version: version(rows), name: company.name, timeZone: company.timeZone, weekStart: company.weekStart, tables, imports,
+      version: sampleVersion(rows), name: company.name, timeZone: company.timeZone, weekStart: company.weekStart, tables, imports,
       metrics: sampleMetrics.map((m, i) => ({ ...m.build((t) => t, (k) => k), id: m.key, position: i })),
       dashboards: sampleDashboards.map((d, i) => ({
         id: d.key, name: d.name, about: d.about, position: i, charts: d.charts.map((c, k) => chartFrom(c, `${d.key}-${k + 1}`, (x) => x))
@@ -135,6 +128,7 @@ const needsAccount = 'Try mode stays in this browser. Create an account to do th
 
 export class LocalStore implements Store {
   mode = 'try' as const;
+  private drafts = new Map<string, TableDef>();
   private constructor(private shelf: Shelf, private doc: Doc, private data: Saved['data']) {}
 
   static async open(shelf: Shelf = browserShelf()): Promise<LocalStore> {
@@ -157,7 +151,7 @@ export class LocalStore implements Store {
     await this.shelf.saveDoc(this.doc);
   }
   private table(id: string): TableDef {
-    const t = this.doc.tables.find((x) => x.id === id);
+    const t = this.doc.tables.find((x) => x.id === id) ?? this.drafts.get(id);
     if (!t) throw new AppError('This table no longer exists.', 404);
     return t;
   }
@@ -167,13 +161,13 @@ export class LocalStore implements Store {
   }
   meta(): WorkspaceMeta {
     const { name, timeZone, weekStart, tables, metrics, dashboards, notes } = this.doc;
-    return structuredClone({ id: 'try', name, timeZone, weekStart, role: 'owner' as const, tables, metrics, dashboards, notes });
+    return structuredClone({ id: 'try', name, timeZone, weekStart, role: 'owner' as const, tables, metrics, dashboards, notes, unfinished: [] });
   }
   query(queries: Query[]) {
     return queries.map((q) => engine.answer(this.table(q.part.tableId), this.data[q.part.tableId], q));
   }
   async ask(a: Ask): Promise<Reply> {
-    const m = askMeasure({ ...this.doc, id: 'try', role: 'owner' }, a);
+    const m = askMeasure({ ...this.doc, id: 'try', role: 'owner', unfinished: [] }, a);
     const [top, bottom] = this.query(askQueries(m, a));
     return { measure: m, top, bottom: bottom ?? null };
   }
@@ -240,14 +234,22 @@ export class LocalStore implements Store {
       await this.keep([id]);
     },
     'import.start': async (i: OpInput<'import.start'>) => {
-      const t = this.table(i.tableId);
+      let t: TableDef;
+      if (i.table) {
+        if (this.doc.tables.length >= config.tablesPerWorkspace) throw new AppError(`A workspace holds up to ${config.tablesPerWorkspace} tables.`);
+        t = { ...(i.table as TableDef), id: makeId(), partialDay: null, rows: 0, firstDay: null, lastDay: null, hasHours: false };
+        const c = t.columns.filter((x) => x.kind === 'category').length;
+        this.data[t.id] = engine.emptyColumns(c, t.columns.length - c);
+        // It joins the others once its rows are in, so closing the page leaves nothing.
+        this.drafts.set(t.id, t);
+      } else t = this.table(i.tableId!);
       if (i.mode === 'update' && !t.keyColumn) throw new AppError('Choose a key column for this table before updating by key.');
       const id = makeId();
       this.doc.imports.unshift({
         id, tableId: t.id, tableName: t.name, mode: i.mode, source: 'csv', fileName: i.fileName, status: 'open', added: 0, removed: 0,
         skipped: i.skipped, by: you, at: Date.now(), mapped: i.mapped
       });
-      return { id };
+      return { state: 'open', id, tableId: t.id, parts: i.parts, have: [], at: Date.now() };
     },
     'import.rows': async (i: OpInput<'import.rows'>) => {
       const imp = this.importOf(i.id);
@@ -255,6 +257,7 @@ export class LocalStore implements Store {
       const d = engine.append(this.data[imp.tableId], i.rows as RowIn[], imp.id);
       d.removed.fill(engine.importIndex(d, imp.id) + 1, start);
       this.data[imp.tableId] = d;
+      return { state: 'open' };
     },
     'import.commit': async (i) => {
       const imp = this.importOf(i.id);
@@ -296,6 +299,7 @@ export class LocalStore implements Store {
       }
       for (let k = 0; k < d.count; k++) if (own(k)) d.removed[k] = 0;
       Object.assign(imp, { status: 'done', added: staged, removed });
+      if (this.drafts.delete(t.id)) this.doc.tables.push(t);
       this.measureTable(t.id);
       await this.keep([t.id]);
     },
@@ -306,6 +310,7 @@ export class LocalStore implements Store {
       const d = this.data[imp.tableId];
       this.data[imp.tableId] = engine.keepRows(d, (k) => d.from[k] !== mine);
       this.doc.imports = this.doc.imports.filter((x) => x.id !== imp.id);
+      if (this.drafts.delete(imp.tableId)) delete this.data[imp.tableId];
     },
     'import.undo': async (i) => {
       const imp = this.importOf(i.id);

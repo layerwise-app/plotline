@@ -19,7 +19,8 @@ export const landingMeta: WorkspaceMeta = {
   }),
   metrics: sampleMetrics.map((m, i) => ({ ...m.build((t) => t, (k) => k), id: m.key, position: i })),
   dashboards: sampleDashboards.map((d, i) => ({ id: d.key, name: d.name, about: d.about, position: i, charts: d.charts.map((c, k) => chartFrom(c, `${d.key}-${k + 1}`, (x) => x)) })),
-  notes: sampleNotes.map((n, i) => ({ ...n, id: `note-${i + 1}`, author: company.name }))
+  notes: sampleNotes.map((n, i) => ({ ...n, id: `note-${i + 1}`, author: company.name })),
+  unfinished: []
 };
 
 let engine: Promise<LocalStore> | null = null;
