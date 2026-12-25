@@ -130,7 +130,7 @@ export function generateSample(): Record<SampleKey, RowIn[]> {
             ? noise('why', day, r.name, i) < 0.6 ? 'Engine fault' : 'Crew'
             : late! > 10
               ? nearStorm ? 'High seas' : rush ? 'Loading' : noise('why', day, r.name, i) < 0.5 ? 'Tide' : 'Loading'
-              : 'None';
+              : 'As planned';
         out.sailings.push({
           day, hour, at: null,
           c: [r.name, boat, r.harbors[i % 2], reason],

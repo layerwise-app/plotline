@@ -25,7 +25,7 @@ function EmailOtpPage() {
   const verify = useMutation({
     mutationFn: async () => {
       const { error } = await authClient.signIn.emailOtp({ email, otp });
-      if (error) throw new Error(error.message ?? 'That code isn’t right.');
+      if (error) throw new Error(/invalid otp|expired/i.test(error.message ?? '') ? 'That code isn’t right, or it has expired.' : (error.message ?? 'Signing in didn’t work. Try again.'));
       track('login_completed', { method: 'email_code' });
       goNext(next);
     }

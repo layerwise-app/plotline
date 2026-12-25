@@ -28,7 +28,7 @@ function ForgotPasswordPage() {
   const reset = useMutation({
     mutationFn: async () => {
       const { error } = await authClient.emailOtp.resetPassword({ email, otp, password });
-      if (error) throw new Error(error.message ?? 'The password could not be changed. Try again.');
+      if (error) throw new Error(/invalid otp|expired/i.test(error.message ?? '') ? 'That code isn’t right, or it has expired.' : (error.message ?? 'The password could not be changed. Try again.'));
       track('password_reset_completed');
     }
   });
