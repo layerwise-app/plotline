@@ -166,16 +166,27 @@ export const TimeChart = memo(function TimeChart(props: Props) {
   const pins = placeNotes(props.notes, xd, m.left, m.left + pw, !compact);
   const missing = tracks[0].now.filter((p) => p.state === 'missing' && p.to <= time.last && p.from >= time.first);
 
+  // A steady stack is named beside its last full bar, so a quiet final day
+  // can't squeeze the names together.
+  const inView = (i: number) => xp(tracks[0].now[i]) >= m.left && xp(tracks[0].now[i]) <= m.left + pw + 1;
+  const parts = (i: number) => tracks.filter((t) => t.now[i].value).length;
+  let bar = nBins - 1;
+  if (stacked) {
+    const seen = tracks[0].now.map((_, i) => i).filter(inView);
+    const most = Math.max(0, ...seen.map(parts));
+    bar = seen.filter((i) => parts(i) >= Math.min(most, tracks.length - 1)).pop() ?? bar;
+  }
   // Direct labels at the right end of each line or stack.
   const ends = tracks.map((t) => {
-    let i = t.now.length - 1;
-    while (i > 0 && (t.now[i].value === null || xp(t.now[i]) > m.left + pw + 1)) i--;
+    let i = stacked ? bar : t.now.length - 1;
+    while (!stacked && i > 0 && (t.now[i].value === null || xp(t.now[i]) > m.left + pw + 1)) i--;
     if (!stacked) return { x: xp(t.now[i]), y: y(t.now[i].value ?? 0), i };
     const k = tracks.indexOf(t);
     const under = tracks.slice(0, k).reduce((a, u) => a + Math.max(0, u.now[i].value ?? 0), 0);
     return { x: xp(t.now[i]) + barW / 2, y: y(under + Math.max(0, t.now[i].value ?? 0) / 2), i };
   });
-  const peaks = !sparse ? [] : tracks.flatMap((t) => {
+  const beside = (t: Track) => !sparse && (!stacked || Boolean(t.now[bar]?.value));
+  const peaks = !stacked ? [] : tracks.filter((t) => !beside(t)).flatMap((t) => {
     let best = -1;
     t.now.forEach((p, i) => {
       if ((p.value ?? 0) > (best < 0 ? 0 : t.now[best].value!) && xp(p) >= m.left && xp(p) <= m.left + pw) best = i;
@@ -214,7 +225,7 @@ export const TimeChart = memo(function TimeChart(props: Props) {
       <svg width={width} height={height} className='plot block touch-pan-y select-none' data-export aria-hidden='true'>
         <defs>
           <clipPath id={clip}>
-            <rect x={m.left} y={0} width={pw} height={height} />
+            <rect x={m.left} y={0} width={pw + 6} height={height} />
           </clipPath>
         </defs>
         {props.title && (
@@ -313,7 +324,7 @@ export const TimeChart = memo(function TimeChart(props: Props) {
 
         {/* Labels on the lines themselves. */}
         {peaks.map((p) => <text key={p.key} x={p.x} y={p.y} textAnchor='middle' className='strong halo' fontSize={13}>{p.label}</text>)}
-        {split && !compact && !sparse && tracks.map((t, i) => (
+        {split && !compact && tracks.map((t, i) => beside(t) && (
           <g key={t.key}>
             <path d={`M${ends[i].x + 5} ${ends[i].y}L${m.left + pw + 5} ${ends[i].y}L${m.left + pw + 11} ${shownEnds[i]}`} fill='none' stroke={t.color} strokeWidth={1.25} />
             <text x={m.left + pw + 15} y={shownEnds[i] + 4} className='ink' fontSize={13}>

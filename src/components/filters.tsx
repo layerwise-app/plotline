@@ -4,7 +4,7 @@ import { useTime } from '~/client/time';
 import { useWorkspace, useAskMany } from '~/client/workspace';
 import { useQuery } from '@tanstack/react-query';
 import { showKey } from '~/core/format';
-import { categoriesOf } from '~/core/metrics';
+import { categoriesOf, splitsOf } from '~/core/metrics';
 import type { Filter } from '~/core/types';
 import { Button } from '~/components/ui/button';
 import { Checkbox } from '~/components/ui/checkbox';
@@ -83,17 +83,23 @@ function Values({ column, current, tables, onApply }: { column: string; current?
     queryKey: ['values', store.mode, meta.id, column, tables, first, last],
     queryFn: async () => {
       const want = column.toLowerCase();
+      // A shared link only answers for its own charts, so they list the values.
+      if (store.mode === 'shared') {
+        const found = await Promise.all(
+          meta.dashboards[0].charts.map(async (chart) => {
+            const metric = meta.metrics.find((m) => m.id === chart.metricIds[0]);
+            if (!metric || !splitsOf(meta, metric).some((s) => s.toLowerCase() === want)) return [];
+            const r = await store.ask({ chart, metricId: metric.id, split: column, filters: [], q: 'totals', ranges: [{ from: first, to: last }] });
+            return [r.top, r.bottom].flatMap((a) => (a && 'folded' in a ? a.groups.map((g) => g.key) : []));
+          })
+        );
+        return [...new Set(found.flat())];
+      }
       // Any metric that reads a table with this category can list its values.
       const lists = await Promise.all(
         meta.tables.filter((t) => (!tables || tables.includes(t.id)) && categoriesOf(t).some((c) => c.name.toLowerCase() === want)).map(async (t) => {
           const m = meta.metrics.find((x) => x.def.kind === 'base' && x.def.tableId === t.id && !x.def.filters.length);
           if (!m) return [];
-          if (store.mode === 'shared') {
-            const chart = meta.dashboards[0].charts.find((c) => c.metricIds.includes(m.id));
-            if (!chart) return [];
-            const r = await store.ask({ chart, metricId: m.id, split: column, filters: [], q: 'totals', ranges: [{ from: first, to: last }] });
-            return 'groups' in r.top ? r.top.groups.map((g) => g.key) : [];
-          }
           return (await ask({ metricId: m.id, split: column }, [{ from: first, to: last }])).top.groups.map((g) => g.key);
         })
       );

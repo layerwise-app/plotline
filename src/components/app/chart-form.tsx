@@ -57,12 +57,6 @@ function Fields({ chart, onSave, onClose }: { chart: Chart; onSave: (c: Chart) =
         </div>
         <div className='grid gap-4 sm:grid-cols-2'>
           <div className='grid gap-1.5'>
-            <Label htmlFor='c-type'>Chart</Label>
-            <NativeSelect id='c-type' className='w-full' value={c.type} onChange={(e) => change({ type: e.target.value as Chart['type'], ...(e.target.value === 'funnel' ? {} : { metricIds: c.metricIds.slice(0, 1) }) })}>
-              {Object.entries(chartTypeNames).map(([k, n]) => <NativeSelectOption key={k} value={k}>{n}</NativeSelectOption>)}
-            </NativeSelect>
-          </div>
-          <div className='grid gap-1.5'>
             <Label htmlFor='c-metric'>{funnel ? 'First step' : 'Metric'}</Label>
             <MetricSelect id='c-metric' value={c.metricIds[0]} onChange={(v) => change({ metricIds: [v, ...c.metricIds.slice(1)] })} />
           </div>
@@ -95,6 +89,12 @@ function Fields({ chart, onSave, onClose }: { chart: Chart; onSave: (c: Chart) =
               </div>
             </>
           )}
+          <div className='grid gap-1.5'>
+            <Label htmlFor='c-type'>Chart</Label>
+            <NativeSelect id='c-type' className='w-full' value={c.type} onChange={(e) => change({ type: e.target.value as Chart['type'], ...(e.target.value === 'funnel' ? {} : { metricIds: c.metricIds.slice(0, 1) }) })}>
+              {Object.entries(chartTypeNames).map(([k, n]) => <NativeSelectOption key={k} value={k}>{n}</NativeSelectOption>)}
+            </NativeSelect>
+          </div>
         </div>
         <div className='flex flex-wrap items-center gap-2'>
           <FilterChips filters={c.filters} onChange={(filters) => change({ filters })} />

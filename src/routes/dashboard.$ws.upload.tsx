@@ -237,8 +237,8 @@ function Mapping({ reader, name, parsed }: { reader: CsvReader; name: string; pa
                         </>
                       ) : Object.entries(kindNames).map(([k, n]) => <NativeSelectOption key={k} value={k}>{n}</NativeSelectOption>)}
                     </NativeSelect>
-                    {f.role === 'date' && (
-                      <NativeSelect size='sm' aria-label='Order of day and month' className='mt-1 mb-1 w-44' value={order} onChange={(e) => setOrder(e.target.value as DateOrder)}>
+                    {f.role === 'date' && parsed.preview.some((r) => /^\s*\d{1,2}[/.-]/.test(r[i] ?? '')) && (
+                      <NativeSelect size='sm' aria-label='Order of day and month' className='my-1 w-52' value={order} onChange={(e) => setOrder(e.target.value as DateOrder)}>
                         <NativeSelectOption value='mdy'>Month first, 5/14/2026</NativeSelectOption>
                         <NativeSelectOption value='dmy'>Day first, 14/5/2026</NativeSelectOption>
                       </NativeSelect>

@@ -208,7 +208,7 @@ async function boardPicture(board: Dashboard, dates: string, source: string): Pr
 }
 
 export function EmailDialog({ board, open, onClose }: { board: Dashboard; open: boolean; onClose: () => void }) {
-  const { store, meta } = useWorkspace();
+  const { store, meta, filters } = useWorkspace();
   const run = useAction();
   const time = useTime();
   const shares = useShares(board, open);
@@ -249,7 +249,7 @@ export function EmailDialog({ board, open, onClose }: { board: Dashboard; open: 
             setError('');
             try {
               const png = await toBase64(await boardPicture(board, dates, meta.name));
-              const search = `?${new URLSearchParams({ from: isoDay(time.range.from), to: isoDay(time.range.to) })}`;
+              const search = `?${new URLSearchParams({ from: isoDay(time.range.from), to: isoDay(time.range.to), ...(filters.length ? { f: JSON.stringify(filters) } : {}) })}`;
               setSent(await run('dashboard.email', { dashboardId: board.id, shareId: shareId || null, to: list, dates, search, png }, { quiet: true }));
             } catch (x) {
               setError((x as Error).message);

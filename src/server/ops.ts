@@ -427,7 +427,7 @@ export const ops = {
           .from(t.share)
           .where(and(inWs(t.share, ctx, i.shareId), eq(t.share.dashboardId, board.id), isNull(t.share.revokedAt), or(isNull(t.share.expiresAt), gt(t.share.expiresAt, Date.now()))));
         if (!s) throw gone('link');
-        url = `${ctx.origin}/share/${s.token}`;
+        url = `${ctx.origin}/share/${s.token}${i.search}`;
         open = s.passwordHash ? 'The link asks for a password. Get it from the sender.' : 'Anyone with the link can view this dashboard.';
       }
       const bytes = Uint8Array.from(atob(i.png), (c) => c.charCodeAt(0));

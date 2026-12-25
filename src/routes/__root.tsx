@@ -75,7 +75,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         >
           <TooltipProvider>
             {children}
-            <Toaster />
+            <Toaster offset={{ bottom: 'calc(var(--ruler) + 12px)', right: 16 }} mobileOffset={{ bottom: 'calc(var(--ruler) + 8px)' }} />
           </TooltipProvider>
         </ThemeProvider>
         <Scripts />
