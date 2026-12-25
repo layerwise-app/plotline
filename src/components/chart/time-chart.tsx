@@ -363,7 +363,7 @@ export const TimeChart = memo(function TimeChart(props: Props) {
             <p>
               <b className='font-medium'>{showRange(point.selection)}</b>
               <br />
-              <span className='text-muted-foreground'>Let go to explain it</span>
+              <span className='text-muted-foreground'>{point.byKeys ? 'Press Enter to explain it' : 'Let go to explain it'}</span>
             </p>
           ) : (
             <ReadingRows date={describe(at).date} tracks={tracks} at={at} unit={unit} split={split} state={tracks[0].now[at].state} thenDate={then && grain === 'day' ? showDay(then[at].from, 'week') : then ? showRange(then[at]) : ''} usual={unusual.find((u) => u.day === hover.from)?.usual} />

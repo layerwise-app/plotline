@@ -78,7 +78,7 @@ export function heatCells(reply: HoursReply, range: Range) {
 }
 
 /** One hue from light to dark. A slot with no rows stays paper with a dot. */
-export function Heat({ reply, metric, width, weekStart, label, onRead }: { reply: HoursReply; metric: Metric; width: number; weekStart: number; label: string; onRead: (s: string) => void }) {
+export function Heat({ reply, metric, width, weekStart, label, onRead, tall }: { reply: HoursReply; metric: Metric; width: number; weekStart: number; label: string; onRead: (s: string) => void; tall?: boolean }) {
   const { range } = useTime();
   const cells = useMemo(() => heatCells(reply, range), [reply, range]);
   const used = Array.from({ length: 24 }, (_, h) => h).filter((h) => Array.from({ length: 7 }, (_, d) => cells[d * 24 + h]).some((v) => v !== null));
@@ -88,7 +88,7 @@ export function Heat({ reply, metric, width, weekStart, label, onRead }: { reply
   const max = Math.max(1e-9, ...values);
   const left = 38;
   const cw = (width - left) / hours.length;
-  const ch = Math.min(30, Math.max(22, cw * 0.8));
+  const ch = Math.min(tall ? 72 : 30, Math.max(22, cw * 0.8));
   const hour = (h: number) => `${h % 12 || 12}${h < 12 ? ' AM' : ' PM'}`;
   const best = values.length ? cells.indexOf(Math.max(...values)) : -1;
   return (

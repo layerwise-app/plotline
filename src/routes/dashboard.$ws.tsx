@@ -23,8 +23,9 @@ export const Route = createFileRoute('/dashboard/$ws')({
   ssr: false,
   validateSearch: pageSearch,
   search: { middlewares: [retainSearchParams(['from', 'to', 'vs', 'step'])] },
-  beforeLoad: async ({ params, location }) => {
-    if (params.ws === 'try') return;
+  beforeLoad: async ({ params, location, cause }) => {
+    // Checked on the way in. After that, the server checks every action.
+    if (params.ws === 'try' || cause === 'stay') return;
     if (!(await getAuthSession())) throw redirect({ to: '/sign-in', search: { next: location.href } });
   },
   head: () => seo({ title: 'Plotline', noindex: true }),

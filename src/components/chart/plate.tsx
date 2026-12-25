@@ -101,7 +101,7 @@ export function ChartPlate({ chart, height: wanted, menu, handle, heading: H = '
     else if (type === 'table' && chart.split && !asTable) body = <SplitTable series={series} metric={metric} split={chart.split} wide={width > 420} onPick={(k) => explain(time.range, k)} />;
     else body = <GridTable grid={grid()} metric={metric} height={height} title={title} />;
   } else if (type === 'funnel') body = <FunnelChart chart={chart} width={width} />;
-  else if (type === 'heat') body = <HeatChart chart={chart} metric={metric} width={width} label={`${title}, ${dates}`} />;
+  else if (type === 'heat') body = <HeatChart tall={big} chart={chart} metric={metric} width={width} label={`${title}, ${dates}`} />;
   else if (type === 'bars' && chart.split) body = <RankBars series={series} metric={metric} width={width} label={`${title}, ${dates}`} onPick={(k) => explain(time.range, k)} />;
   else if (type === 'multiples' && chart.split) body = <Multiples {...common!} width={width} height={height} />;
   else body = <TimeChart {...common!} width={width} height={height} mark={type === 'bars' || type === 'stacked' ? type : 'line'} />;
@@ -278,7 +278,7 @@ function FunnelSteps({ chart, width, table }: { chart: Chart; width: number; tab
   return <Funnel steps={steps} width={width} label={`${chart.title}: ${steps.map((s) => `${s.metric.name} ${show(s.now, s.metric.unit)}`).join(', ')}`} onPick={(m) => open({ type: 'explain', metricId: m.id, range: time.range, filters, chart: chart })} />;
 }
 
-function HeatChart({ chart, metric, width, label, table }: { chart: Chart; metric: Metric; width: number; label: string; table?: boolean }) {
+function HeatChart({ chart, metric, width, label, table, tall }: { chart: Chart; metric: Metric; width: number; label: string; table?: boolean; tall?: boolean }) {
   const { meta } = useWorkspace();
   const { range } = useTime();
   const { reply, error, retry } = useHours({ metricId: metric.id, chart });
@@ -292,7 +292,7 @@ function HeatChart({ chart, metric, width, label, table }: { chart: Chart; metri
   }
   return (
     <div>
-      <Heat reply={reply} metric={metric} width={width} weekStart={meta.weekStart} label={label} onRead={setRead} />
+      <Heat tall={tall} reply={reply} metric={metric} width={width} weekStart={meta.weekStart} label={label} onRead={setRead} />
       <p className='eyebrow figures h-5'>{read || 'Darker is higher. Point at a slot to read it.'}</p>
     </div>
   );

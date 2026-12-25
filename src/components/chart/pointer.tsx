@@ -7,7 +7,7 @@ import type { Range } from '~/core/dates';
  * do the same: arrows move, Shift selects, Enter explains, N pins a note.
  */
 export type Bin = Range & { x: number };
-export type Pointing = { at: number | null; from: number | null; touch: boolean; held: boolean };
+export type Pointing = { at: number | null; from: number | null; touch: boolean; held: boolean; keys?: boolean };
 
 export function usePointing(o: { bins: Bin[]; onExplain?: (r: Range) => void; onNote?: (r: Range) => void }) {
   const [p, setP] = useState<Pointing>({ at: null, from: null, touch: false, held: false });
@@ -74,7 +74,7 @@ export function usePointing(o: { bins: Bin[]; onExplain?: (r: Range) => void; on
       const move = { ArrowLeft: -1, ArrowRight: 1, PageUp: -7, PageDown: 7, Home: -1e6, End: 1e6 }[e.key];
       if (move !== undefined) {
         const next = at === null ? last : Math.min(last, Math.max(0, at + move));
-        setP({ at: next, from: e.shiftKey ? (from ?? at ?? next) : null, touch: false, held: false });
+        setP({ at: next, from: e.shiftKey ? (from ?? at ?? next) : null, touch: false, held: false, keys: true });
       } else if (e.key === 'Enter' && at !== null) o.onExplain?.(selection ?? pick(at, at));
       else if ((e.key === 'n' || e.key === 'N') && at !== null && o.onNote) o.onNote(selection ?? pick(at, at));
       else if (e.key === 'Escape' && at !== null) clear();
@@ -86,7 +86,7 @@ export function usePointing(o: { bins: Bin[]; onExplain?: (r: Range) => void; on
       if (!e.currentTarget.contains(e.relatedTarget as Node | null) && !p.touch) clear();
     }
   };
-  return { at, selection, touch: p.touch, held: p.held, layer, keys, clear };
+  return { at, selection, touch: p.touch, held: p.held, byKeys: p.keys === true, layer, keys, clear };
 }
 
 /** Values next to the pointer, or above the finger. */
