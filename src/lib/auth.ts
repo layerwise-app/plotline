@@ -7,6 +7,7 @@ import { tanstackStartCookies } from 'better-auth/tanstack-start';
 import { db } from '~/db';
 import * as schema from '~/db/schema';
 import { sendAuthEmail } from '~/lib/auth-email';
+import { createWorkspace, workspaceNameFor } from '~/server/access';
 import { verifyImportedPassword } from '~/lib/imported-password';
 
 export const auth = betterAuth({
@@ -23,6 +24,16 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     password: { verify: verifyImportedPassword }
+  },
+  // A new account gets a workspace of its own.
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user) => {
+          await createWorkspace(user, workspaceNameFor(user));
+        }
+      }
+    }
   },
   plugins: [
     emailOTP({
